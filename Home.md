@@ -50,7 +50,7 @@ For each sample, report R1 + R2.
 
 | Sample | Total reads | Total bases | Quality issues? |
 | --- | --- | --- | --- |
-| A | \- | \- | \- |
+| A | \1,609,300 | \- | \- |
 | B | \- | \- | \- |
 | C | \- | \- | \- |
 | D | \- | \- | \- |
