@@ -282,24 +282,155 @@ Sample D retained nearly all of its reads and had a mean read length close to 15
 
 ## Step 3: Alignment (bwa-mem2 + samtools)
 
-### Commands
-Comments 
+I created a directory for the alignment results and moved into it.
 
+```bash
+cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2
+mkdir -p analyses/03_alignment
+cd analyses/03_alignment
 ```
-commands
+
+I activated the `snps` Conda environment so that bwa-mem2, samtools, and MultiQC were available.
+
+```bash
+conda activate snps
+```
+
+I confirmed that bwa-mem2 and samtools were available.
+
+```bash
+which bwa-mem2
+which samtools
+```
+
+I aligned the trimmed paired-end reads from Sample A to the sacCer3 reference genome using bwa-mem2. I added a read group containing the sample name and piped the alignment directly to samtools sort to create a coordinate-sorted BAM file.
+
+```bash
+bwa-mem2 mem \
+  -t 2 \
+  -R '@RG\tID:Sample_A\tSM:Sample_A\tPL:ILLUMINA' \
+  ../../ref/sacCer3.fa \
+  ../02_fastp/Sample_A_R1.trimmed.fastq.gz \
+  ../02_fastp/Sample_A_R2.trimmed.fastq.gz \
+| samtools sort -@ 2 -o Sample_A.sorted.bam
+```
+
+I indexed the sorted BAM file.
+
+```bash
+samtools index Sample_A.sorted.bam
+```
+
+I repeated the alignment and indexing for Sample B.
+
+```bash
+bwa-mem2 mem \
+  -t 2 \
+  -R '@RG\tID:Sample_B\tSM:Sample_B\tPL:ILLUMINA' \
+  ../../ref/sacCer3.fa \
+  ../02_fastp/Sample_B_R1.trimmed.fastq.gz \
+  ../02_fastp/Sample_B_R2.trimmed.fastq.gz \
+| samtools sort -@ 2 -o Sample_B.sorted.bam
+
+samtools index Sample_B.sorted.bam
+```
+
+I repeated the alignment and indexing for Sample C.
+
+```bash
+bwa-mem2 mem \
+  -t 2 \
+  -R '@RG\tID:Sample_C\tSM:Sample_C\tPL:ILLUMINA' \
+  ../../ref/sacCer3.fa \
+  ../02_fastp/Sample_C_R1.trimmed.fastq.gz \
+  ../02_fastp/Sample_C_R2.trimmed.fastq.gz \
+| samtools sort -@ 2 -o Sample_C.sorted.bam
+
+samtools index Sample_C.sorted.bam
+```
+
+I repeated the alignment and indexing for Sample D.
+
+```bash
+bwa-mem2 mem \
+  -t 2 \
+  -R '@RG\tID:Sample_D\tSM:Sample_D\tPL:ILLUMINA' \
+  ../../ref/sacCer3.fa \
+  ../02_fastp/Sample_D_R1.trimmed.fastq.gz \
+  ../02_fastp/Sample_D_R2.trimmed.fastq.gz \
+| samtools sort -@ 2 -o Sample_D.sorted.bam
+
+samtools index Sample_D.sorted.bam
+```
+
+I checked that the BAM files and BAM index files were created successfully.
+
+```bash
+ls -lh *.bam *.bai
+```
+
+I generated samtools flagstat reports to summarize mapping percentage and properly paired reads for each sample.
+
+```bash
+samtools flagstat Sample_A.sorted.bam > Sample_A.flagstat.txt
+samtools flagstat Sample_B.sorted.bam > Sample_B.flagstat.txt
+samtools flagstat Sample_C.sorted.bam > Sample_C.flagstat.txt
+samtools flagstat Sample_D.sorted.bam > Sample_D.flagstat.txt
+```
+
+I generated additional samtools statistics for each alignment.
+
+```bash
+samtools stats Sample_A.sorted.bam > Sample_A.stats.txt
+samtools stats Sample_B.sorted.bam > Sample_B.stats.txt
+samtools stats Sample_C.sorted.bam > Sample_C.stats.txt
+samtools stats Sample_D.sorted.bam > Sample_D.stats.txt
+```
+
+I combined the samtools statistics into a MultiQC report.
+
+```bash
+multiqc .
+```
+
+I calculated the mean sequencing depth across the entire reference genome for each sample.
+
+```bash
+for s in A B C D; do
+  echo -n "Sample_${s} "
+  samtools depth -a Sample_${s}.sorted.bam \
+    | awk '{sum += $3; n++} END {printf "%.2f\n", sum/n}'
+done
+```
+
+I also extracted the mapped and properly paired percentages from the flagstat results.
+
+```bash
+for s in A B C D; do
+  echo "===== Sample_${s} ====="
+  samtools flagstat Sample_${s}.sorted.bam | grep -E "mapped \(|properly paired"
+done
 ```
 
 
 ### Results
 
-MultiQC report path and name: `_______`
+MultiQC report path and name: `/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/03_alignment/multiqc_report.html`
 
 | Sample | % mapped | % properly paired | Mean depth |
 | --- | --- | --- | --- |
-| A | \- | \- | \- |
-| B | \- | \- | \- |
-| C | \- | \- | \- |
-| D | \- | \- | \- |
+| A | 100.00% | 100.00% | 20.00 |
+| B | 100.00% | 100.00% | 4.00 |
+| C | 98.01% | 98.01% | 16.46 |
+| D | 100.00% | 100.00% | 19.13 |
+
+Sample A had complete mapping and approximately 20× mean sequencing depth, consistent with the sample being problem free.
+
+Sample B also had 100% mapping and properly paired reads, but its mean depth was only 4×. This agrees with the low-coverage problem observed during the initial quality-control analysis. Although the reads that were present aligned well, there were far fewer reads available to support SNP calls.
+
+Sample C had a slightly lower mapping and properly paired percentage of 98.01% and a mean depth of 16.46×. This is consistent with the adapter and poly-G contamination observed in the raw reads and the sequence removed during fastp trimming.
+
+Sample D had nearly complete mapping and a mean depth of 19.13× despite having low sequence quality. This shows that poor base quality does not necessarily prevent reads from aligning to the reference genome, but it may still affect the reliability of SNP calls later in the pipeline.
 
 ## Step 4: Variant Calling (bcftools mpileup + call)
 
