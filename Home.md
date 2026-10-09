@@ -16,9 +16,33 @@ Repository URL: https://github.com/mabdelmo1/EPP622-2026-SNPCalling.git
 
 Create directory and symbolically link provided files.
 
+I created a separate Test 2 working directory and subdirectories for the raw reads, reference genome, evaluation files, and analysis outputs.
+
 ```bash
-commands
+cd /lustre/isaac24/proj/UTK0505/mabdelmo
+mkdir -p test2
+cd test2
+mkdir -p raw_data ref check analyses
 ```
+
+I created symbolic links to the provided FASTQ files so that I could use the original sequencing data without copying or modifying the instructor-provided files.
+
+```bash
+ln -s /lustre/isaac24/proj/UTK0505/test2/reads/*.fastq.gz raw_data/
+```
+
+I created symbolic links to the provided reference genome and its index files, which will be needed later for alignment and variant calling.
+
+```bash
+ln -s /lustre/isaac24/proj/UTK0505/test2/ref/* ref/
+```
+
+I created symbolic links to the provided SNP truth set and evaluation script, which will later be used to compare my SNP calls with the known simulated variants.
+
+```bash
+ln -s /lustre/isaac24/proj/UTK0505/test2/check/* check/
+```
+
 
 ## Step 1: Quality Control (FastQC + MultiQC)
 
