@@ -48,20 +48,49 @@ ln -s /lustre/isaac24/proj/UTK0505/test2/check/* check/
 
 ### Commands
 
-Comments 
+I created a directory for the initial FastQC analysis and moved into that directory.
 
-```
-commands
+```bash
+cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2
+mkdir -p analyses/01_fastqc
+cd analyses/01_fastqc
 ```
 
-MultiQC gives a rounded number for total reads and does not report total bases per sample. To find out those numbers use this:
+I activated the `snps` Conda environment containing the bioinformatics software used for this analysis.
 
+```bash
+conda activate snps
 ```
-for f in *.fastq.gz; do
-  echo -ne "$f\t"
+
+I checked that FastQC and MultiQC were available in the active Conda environment.
+
+```bash
+which fastqc
+which multiqc
+```
+
+I ran FastQC on all eight raw paired-end FASTQ files to assess read quality, adapter contamination, sequence quality, and other possible problems. I used two threads and saved the reports in the current directory.
+
+```bash
+fastqc -t 2 ../../raw_data/*.fastq.gz -o .
+```
+
+I ran MultiQC to combine all of the individual FastQC reports into a single report so that the samples could be compared more easily.
+
+```bash
+multiqc .
+```
+
+MultiQC gives a rounded number for total reads and does not report total bases per sample. I therefore counted the exact number of reads and bases and calculated the average read length for each FASTQ file.
+
+```bash
+for f in ../../raw_data/*.fastq.gz; do
+  echo -ne "$(basename "$f")\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
 done | column -t
 ```
+
+This command reports the filename, total number of reads, total number of bases, and mean read length for each FASTQ file.
 
 This gives the total reads, then the total bases, then the average read length for each file.
 
