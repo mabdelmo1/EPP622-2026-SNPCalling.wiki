@@ -436,47 +436,118 @@ Sample D had nearly complete mapping and a mean depth of 19.13× despite having 
 
 ### Commands
 
-Comments 
+I created a list containing the four sorted BAM files so that bcftools could call variants across all samples together.
 
+```bash
+ls ../03_alignment/*.bam > bam_list.txt
 ```
-commands
+
+I checked the BAM list to confirm that all four samples were included.
+
+```bash
+cat bam_list.txt
+```
+
+I used `bcftools mpileup` to examine the aligned reads at each reference position and calculate genotype likelihoods. Reads with mapping quality below 5 were excluded. I included allelic depth, forward and reverse strand depth, total depth, and strand bias annotations. I piped the mpileup output directly into `bcftools call` to call variants across all four samples.
+
+```bash
+bcftools mpileup \
+  -Ou \
+  -q 5 \
+  -b bam_list.txt \
+  -f ../../ref/sacCer3.fa \
+  -a AD,ADF,ADR,DP,SP | \
+bcftools call \
+  -m \
+  -v \
+  -Oz \
+  -o test2.raw.vcf.gz
+```
+
+I generated a bcftools statistics report for the raw variant calls.
+
+```bash
+bcftools stats test2.raw.vcf.gz > test2.raw.stats.txt
 ```
 
 ### Results
 
-bcftools stats report path and name: `_______`
+bcftools stats report path and name:
+
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools/test2.raw.stats.txt`
+
+The raw VCF contained 4 samples and 4,920 SNPs.
 
 ## Step 5: Filtering (bcftools filter)
 
 ### Commands
 
-I am going to try a gentle filtering and more stingent filtering. (WARNING: These are different filters than what we have seen in class.)
+I am going to try a gentle filtering and more stringent filtering. These filters are different from the filters used previously in class.
 
 Gentle: exclude variants with a QUAL less than 20 or less than 5 total read depth across all samples.
 
-Stringent: exclude variants with a QUAL less than 30 or less than 10 total read depth across all samples or a site level mapping quality (root mean square) of less than 40
+Stringent: exclude variants with a QUAL less than 30 or less than 10 total read depth across all samples or a site-level mapping quality of less than 40.
+
+I applied the gentle filter using `-e` to exclude sites that failed either threshold.
 
 ```bash
-#filtering gentle
-#filtering stringent
+bcftools filter \
+  -e 'QUAL<20 || INFO/DP<5' \
+  -Oz \
+  -o test2.gentle.vcf.gz \
+  test2.raw.vcf.gz
 ```
 
+I indexed the gentle-filtered VCF.
+
 ```bash
-# bcftools stats on gentle
-# bcftools stats on stringent
+bcftools index test2.gentle.vcf.gz
 ```
+
+I applied the stringent filter to exclude sites with low QUAL, low total site depth, or low mapping quality.
+
+```bash
+bcftools filter \
+  -e 'QUAL<30 || INFO/DP<10 || INFO/MQ<40' \
+  -Oz \
+  -o test2.stringent.vcf.gz \
+  test2.raw.vcf.gz
+```
+
+I indexed the stringent-filtered VCF.
+
+```bash
+bcftools index test2.stringent.vcf.gz
+```
+
+I generated bcftools statistics for the gentle-filtered VCF.
+
+```bash
+bcftools stats test2.gentle.vcf.gz > test2.gentle.stats.txt
+```
+
+I generated bcftools statistics for the stringent-filtered VCF.
+
+```bash
+bcftools stats test2.stringent.vcf.gz > test2.stringent.stats.txt
+```
+
 
 ### Results
 
-bcftools stats report path and name for gentle filtering: `_______`
+bcftools stats report path and name for gentle filtering:
 
-bcftools stats report path and name: for stringent filtering: `_______`
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools/test2.gentle.stats.txt`
 
-| VCF | number of SNPs |
-| --- | --- |
-| raw | \- |
-| gentle | \- |
-| stringent | \- |
+bcftools stats report path and name for stringent filtering:
+
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools/test2.stringent.stats.txt`
+
+| **VCF**   | **number of SNPs** |
+| --------- | ------------------: |
+| raw       | 4,920 |
+| gentle    | 4,869 |
+| stringent | 4,774 |
 
 ## Step 6: Evaluation Against the Truth Set
 
