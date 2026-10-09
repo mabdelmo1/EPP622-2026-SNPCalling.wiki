@@ -98,8 +98,7 @@ This gives the total reads, then the total bases, then the average read length f
 
 MultiQC report path and name: /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/01_fastqc/multiqc_report.html
 
-One sample has adapter and polyG issues, one sample has low quality, one sample has low coverage, and one is problem free. Label each sample below with its quality issues.
-For each sample, report R1 + R2.
+For each biological sample, I added the R1 and R2 values together.
 
 | Sample | Total reads | Total bases | Quality issues? |
 | --- | --- | --- | --- |
@@ -107,6 +106,9 @@ For each sample, report R1 + R2.
 | B | 321,860 | 48,279,000 | Low coverage |
 | C | 1,609,300 | 241,395,000 | Adapter and poly-G issues |
 | D | 1,609,300 | 241,395,000 | Low read quality |
+
+Sample A had a similar number of reads to Samples C and D and did not show the major quality problems intentionally included in the other samples, so I classified it as problem free. Sample B had only 321,860 paired reads in total compared with 1,609,300 reads for Samples A, C, and D, identifying it as the low-coverage sample. Sample C failed the FastQC adapter-content checks for both R1 and R2 and showed the adapter/poly-G problem. Sample D failed the per-base sequence-quality checks for both reads, identifying it as the low-quality sample.
+
 
 ## Step 2: Read Trimming and Filtering (fastp)
 
