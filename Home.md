@@ -553,44 +553,78 @@ bcftools stats report path and name for stringent filtering:
 
 ### Commands
 
-Link to the provided evaluate_snps_v4.py and truth_snps.vcf. Find the precision, recall and F1 for gently filtered and stringently filtered SNP sets.
+I used the provided `evaluate_snps_v4.py` script and `truth_snps.vcf` truth set to evaluate the raw, gently filtered, and stringently filtered SNP calls.
 
-Example of how to run evaluate_snps_v4.py:
+From the `04_bcftools` directory, I created an output directory for the evaluation results.
 
 ```bash
-python3 evaluate_snps_v4.py \
-    --truth truth_snps.vcf --calls <yourvcffile> \
-    --all-samples --tag strict --outdir outdir
+mkdir -p ../05_evaluation
 ```
 
+I evaluated the raw SNP calls against the truth set for all four samples.
+
+```bash
+python3 ../../check/evaluate_snps_v4.py \
+  --truth ../../check/truth_snps.vcf \
+  --calls test2.raw.vcf.gz \
+  --all-samples \
+  --tag raw \
+  --outdir ../05_evaluation
 ```
-code
+
+I evaluated the gently filtered SNP calls.
+
+```bash
+python3 ../../check/evaluate_snps_v4.py \
+  --truth ../../check/truth_snps.vcf \
+  --calls test2.gentle.vcf.gz \
+  --all-samples \
+  --tag gentle \
+  --outdir ../05_evaluation
 ```
+
+I evaluated the stringently filtered SNP calls.
+
+```bash
+python3 ../../check/evaluate_snps_v4.py \
+  --truth ../../check/truth_snps.vcf \
+  --calls test2.stringent.vcf.gz \
+  --all-samples \
+  --tag strict \
+  --outdir ../05_evaluation
+```
+
+The evaluator compared my SNP calls to the provided truth set and calculated true positives (TP), false positives (FP), false negatives (FN), precision, recall, and F1 score for each sample.
 
 ## Directory structure
 
-From `this folder` that holds all my analysis, here is the directory structure (paste the output of: `tree .`):
+From the `analyses` folder that holds all of my analysis, I generated the directory structure with:
 
+```bash
+cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses
+tree .
 ```
-#output of tree command:
+
+```text
+# Paste the output of the tree command here.
 ```
 
 ### Results
 
-| Sample | Filter | TP | FP | FN | Precision | Recall | F1 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| A | raw | \- | \- | \- | \- | \- | \- |
-| A | gentle | \- | \- | \- | \- | \- | \- |
-| A | strict | \- | \- | \- | \- | \- | \- |
-| B | raw | \- | \- | \- | \- | \- | \- |
-| B | gentle | \- | \- | \- | \- | \- | \- |
-| B | strict | \- | \- | \- | \- | \- | \- |
-| C | raw | \- | \- | \- | \- | \- | \- |
-| C | gentle | \- | \- | \- | \- | \- | \- |
-| C | strict | \- | \- | \- | \- | \- | \- |
-| D | raw | \- | \- | \- | \- | \- | \- |
-| D | gentle | \- | \- | \- | \- | \- | \- |
-| D | strict | \- | \- | \- | \- | \- | \- |
+| **Sample** | **Filter** | **TP** | **FP** | **FN** | **Precision** | **Recall** | **F1** |
+| ---------- | ---------- | -----: | -----: | -----: | ------------: | ---------: | -----: |
+| A | raw | 4875 | 0 | 125 | 1.0000 | 0.9750 | 0.9873 |
+| A | gentle | 4864 | 0 | 136 | 1.0000 | 0.9728 | 0.9862 |
+| A | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
+| B | raw | 4420 | 23 | 580 | 0.9948 | 0.8840 | 0.9361 |
+| B | gentle | 4417 | 0 | 583 | 1.0000 | 0.8834 | 0.9381 |
+| B | strict | 4346 | 0 | 654 | 1.0000 | 0.8692 | 0.9300 |
+| C | raw | 4871 | 2 | 129 | 0.9996 | 0.9742 | 0.9867 |
+| C | gentle | 4865 | 0 | 135 | 1.0000 | 0.9730 | 0.9863 |
+| C | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
+| D | raw | 4858 | 15 | 142 | 0.9969 | 0.9716 | 0.9841 |
+| D | gentle | 4850 | 1 | 150 | 0.9998 | 0.9700 | 0.9847 |
+| D | strict | 4760 | 0 | 240 | 1.0000 | 0.9520 | 0.9754 |
 
 ## Assignment Analysis - Questions to answer
 
