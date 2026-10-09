@@ -552,16 +552,13 @@ bcftools stats report path and name for stringent filtering:
 ## Step 6: Evaluation Against the Truth Set
 
 ### Commands
-
 I used the provided `evaluate_snps_v4.py` script and `truth_snps.vcf` truth set to evaluate the raw, gently filtered, and stringently filtered SNP calls.
-
-From the `04_bcftools` directory, I created an output directory for the evaluation results.
 
 ```bash
 mkdir -p ../05_evaluation
 ```
 
-I evaluated the raw SNP calls against the truth set for all four samples.
+I evaluated the raw SNP calls.
 
 ```bash
 python3 ../../check/evaluate_snps_v4.py \
@@ -594,11 +591,9 @@ python3 ../../check/evaluate_snps_v4.py \
   --outdir ../05_evaluation
 ```
 
-The evaluator compared my SNP calls to the provided truth set and calculated true positives (TP), false positives (FP), false negatives (FN), precision, recall, and F1 score for each sample.
-
 ## Directory structure
 
-From the `analyses` folder that holds all of my analysis, I generated the directory structure with:
+From the `analyses` folder that holds all of my analysis, I used:
 
 ```bash
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses
@@ -606,13 +601,119 @@ tree .
 ```
 
 ```text
-# Paste the output of the tree command here.
+.
+├── 01_fastqc
+│   ├── multiqc_data
+│   ├── multiqc_report.html
+│   ├── Sample_A_R1_fastqc.html
+│   ├── Sample_A_R1_fastqc.zip
+│   ├── Sample_A_R2_fastqc.html
+│   ├── Sample_A_R2_fastqc.zip
+│   ├── Sample_B_R1_fastqc.html
+│   ├── Sample_B_R1_fastqc.zip
+│   ├── Sample_B_R2_fastqc.html
+│   ├── Sample_B_R2_fastqc.zip
+│   ├── Sample_C_R1_fastqc.html
+│   ├── Sample_C_R1_fastqc.zip
+│   ├── Sample_C_R2_fastqc.html
+│   ├── Sample_C_R2_fastqc.zip
+│   ├── Sample_D_R1_fastqc.html
+│   ├── Sample_D_R1_fastqc.zip
+│   ├── Sample_D_R2_fastqc.html
+│   └── Sample_D_R2_fastqc.zip
+├── 02_fastp
+│   ├── fastqc_trimmed
+│   ├── Sample_A_fastp.html
+│   ├── Sample_A_fastp.json
+│   ├── Sample_A_R1.trimmed.fastq.gz
+│   ├── Sample_A_R2.trimmed.fastq.gz
+│   ├── Sample_B_fastp.html
+│   ├── Sample_B_fastp.json
+│   ├── Sample_B_R1.trimmed.fastq.gz
+│   ├── Sample_B_R2.trimmed.fastq.gz
+│   ├── Sample_C_fastp.html
+│   ├── Sample_C_fastp.json
+│   ├── Sample_C_R1.trimmed.fastq.gz
+│   ├── Sample_C_R2.trimmed.fastq.gz
+│   ├── Sample_D_fastp.html
+│   ├── Sample_D_fastp.json
+│   ├── Sample_D_R1.trimmed.fastq.gz
+│   └── Sample_D_R2.trimmed.fastq.gz
+├── 03_alignment
+│   ├── multiqc_data
+│   ├── multiqc_report.html
+│   ├── Sample_A.flagstat.txt
+│   ├── Sample_A.sorted.bam
+│   ├── Sample_A.sorted.bam.bai
+│   ├── Sample_A.stats.txt
+│   ├── Sample_B.flagstat.txt
+│   ├── Sample_B.sorted.bam
+│   ├── Sample_B.sorted.bam.bai
+│   ├── Sample_B.stats.txt
+│   ├── Sample_C.flagstat.txt
+│   ├── Sample_C.sorted.bam
+│   ├── Sample_C.sorted.bam.bai
+│   ├── Sample_C.stats.txt
+│   ├── Sample_D.flagstat.txt
+│   ├── Sample_D.sorted.bam
+│   ├── Sample_D.sorted.bam.bai
+│   └── Sample_D.stats.txt
+├── 04_bcftools
+│   ├── bam_list.txt
+│   ├── test2.gentle.stats.txt
+│   ├── test2.gentle.vcf.gz
+│   ├── test2.gentle.vcf.gz.csi
+│   ├── test2.raw.stats.txt
+│   ├── test2.raw.vcf.gz
+│   ├── test2.stringent.stats.txt
+│   ├── test2.stringent.vcf.gz
+│   └── test2.stringent.vcf.gz.csi
+└── 05_evaluation
+    ├── Sample_A_gentle_false_negatives.tsv
+    ├── Sample_A_gentle_false_positives.tsv
+    ├── Sample_A_gentle_genotype_confusion.tsv
+    ├── Sample_A_raw_false_negatives.tsv
+    ├── Sample_A_raw_false_positives.tsv
+    ├── Sample_A_raw_genotype_confusion.tsv
+    ├── Sample_A_strict_false_negatives.tsv
+    ├── Sample_A_strict_false_positives.tsv
+    ├── Sample_A_strict_genotype_confusion.tsv
+    ├── Sample_B_gentle_false_negatives.tsv
+    ├── Sample_B_gentle_false_positives.tsv
+    ├── Sample_B_gentle_genotype_confusion.tsv
+    ├── Sample_B_raw_false_negatives.tsv
+    ├── Sample_B_raw_false_positives.tsv
+    ├── Sample_B_raw_genotype_confusion.tsv
+    ├── Sample_B_strict_false_negatives.tsv
+    ├── Sample_B_strict_false_positives.tsv
+    ├── Sample_B_strict_genotype_confusion.tsv
+    ├── Sample_C_gentle_false_negatives.tsv
+    ├── Sample_C_gentle_false_positives.tsv
+    ├── Sample_C_gentle_genotype_confusion.tsv
+    ├── Sample_C_raw_false_negatives.tsv
+    ├── Sample_C_raw_false_positives.tsv
+    ├── Sample_C_raw_genotype_confusion.tsv
+    ├── Sample_C_strict_false_negatives.tsv
+    ├── Sample_C_strict_false_positives.tsv
+    ├── Sample_C_strict_genotype_confusion.tsv
+    ├── Sample_D_gentle_false_negatives.tsv
+    ├── Sample_D_gentle_false_positives.tsv
+    ├── Sample_D_gentle_genotype_confusion.tsv
+    ├── Sample_D_raw_false_negatives.tsv
+    ├── Sample_D_raw_false_positives.tsv
+    ├── Sample_D_raw_genotype_confusion.tsv
+    ├── Sample_D_strict_false_negatives.tsv
+    ├── Sample_D_strict_false_positives.tsv
+    ├── Sample_D_strict_genotype_confusion.tsv
+    └── summary_all_runs.tsv
+
+10 directories, 191 files
 ```
 
 ### Results
 
 | **Sample** | **Filter** | **TP** | **FP** | **FN** | **Precision** | **Recall** | **F1** |
-| ---------- | ---------- | -----: | -----: | -----: | ------------: | ---------: | -----: |
+| ---------- | ---------- | ------: | ------: | ------: | ------------: | ---------: | -----: |
 | A | raw | 4875 | 0 | 125 | 1.0000 | 0.9750 | 0.9873 |
 | A | gentle | 4864 | 0 | 136 | 1.0000 | 0.9728 | 0.9862 |
 | A | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
