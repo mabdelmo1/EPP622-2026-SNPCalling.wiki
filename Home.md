@@ -119,9 +119,119 @@ ADVICE: Its easier to compare the reads pre and post trimming if you run multiqc
 ### Commands
 
 Comments 
+I created a directory for the fastp trimming analysis and moved into it.
 
+```bash
+cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2
+mkdir -p analyses/02_fastp
+cd analyses/02_fastp
 ```
-commands
+
+I activated the `snps` Conda environment so that fastp, FastQC, and MultiQC were available.
+
+```bash
+conda activate snps
+```
+
+I confirmed that fastp was available in the environment.
+
+```bash
+which fastp
+```
+
+I ran fastp on Sample A to trim adapters and poly-G tails. I used the `-g` option to force poly-G trimming because the simulated reads do not trigger fastp's automatic poly-G detection.
+
+```bash
+fastp \
+  -i ../../raw_data/Sample_A_R1.fastq.gz \
+  -I ../../raw_data/Sample_A_R2.fastq.gz \
+  -o Sample_A_R1.trimmed.fastq.gz \
+  -O Sample_A_R2.trimmed.fastq.gz \
+  -g \
+  -h Sample_A_fastp.html \
+  -j Sample_A_fastp.json \
+  -w 2
+```
+
+I repeated the same trimming process for Sample B.
+
+```bash
+fastp \
+  -i ../../raw_data/Sample_B_R1.fastq.gz \
+  -I ../../raw_data/Sample_B_R2.fastq.gz \
+  -o Sample_B_R1.trimmed.fastq.gz \
+  -O Sample_B_R2.trimmed.fastq.gz \
+  -g \
+  -h Sample_B_fastp.html \
+  -j Sample_B_fastp.json \
+  -w 2
+```
+
+I repeated the same trimming process for Sample C.
+
+```bash
+fastp \
+  -i ../../raw_data/Sample_C_R1.fastq.gz \
+  -I ../../raw_data/Sample_C_R2.fastq.gz \
+  -o Sample_C_R1.trimmed.fastq.gz \
+  -O Sample_C_R2.trimmed.fastq.gz \
+  -g \
+  -h Sample_C_fastp.html \
+  -j Sample_C_fastp.json \
+  -w 2
+```
+
+I repeated the same trimming process for Sample D.
+
+```bash
+fastp \
+  -i ../../raw_data/Sample_D_R1.fastq.gz \
+  -I ../../raw_data/Sample_D_R2.fastq.gz \
+  -o Sample_D_R1.trimmed.fastq.gz \
+  -O Sample_D_R2.trimmed.fastq.gz \
+  -g \
+  -h Sample_D_fastp.html \
+  -j Sample_D_fastp.json \
+  -w 2
+```
+
+I checked that the trimmed FASTQ files were successfully created.
+
+```bash
+ls -lh *.trimmed.fastq.gz
+```
+
+I created a directory for FastQC results from the trimmed reads.
+
+```bash
+mkdir -p fastqc_trimmed
+```
+
+I ran FastQC on all trimmed FASTQ files to evaluate read quality after trimming.
+
+```bash
+fastqc -t 2 *.trimmed.fastq.gz -o fastqc_trimmed
+```
+
+I moved into the trimmed FastQC directory.
+
+```bash
+cd fastqc_trimmed
+```
+
+I ran MultiQC to combine the FastQC results from the trimmed reads into one report.
+
+```bash
+multiqc .
+```
+
+I then calculated the exact number of reads, total bases, and mean read length for each trimmed FASTQ file.
+
+```bash
+for f in ../*.trimmed.fastq.gz; do
+  echo -ne "$(basename "$f")\t"
+  zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
+done | column -t
 ```
 
 MultiQC gives a rounded number for total reads and does not report total bases per sample. To find out those numbers use this:
@@ -137,16 +247,38 @@ This gives the total reads, then the total bases, then the average read length f
 
 ### Results
 
-MultiQC report path and name: `_______`
+MultiQC report path and name: `/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/02_fastp/fastqc_trimmed/multiqc_report_1.html`
 
 For each sample, report R1 + R2. Use the reference genome size above to calculate coverage.
+The exact trimmed-read counts and mean read lengths were:
+
+```text
+Sample_A_R1.trimmed.fastq.gz  804650  120685966  150.0
+Sample_A_R2.trimmed.fastq.gz  804650  120685945  150.0
+Sample_B_R1.trimmed.fastq.gz  160930  24138101   150.0
+Sample_B_R2.trimmed.fastq.gz  160930  24138092   150.0
+Sample_C_R1.trimmed.fastq.gz  804650  115769612  143.9
+Sample_C_R2.trimmed.fastq.gz  804650  115669664  143.8
+Sample_D_R1.trimmed.fastq.gz  804650  120667096  150.0
+Sample_D_R2.trimmed.fastq.gz  804650  120667024  150.0
+```
+
+For each sample, I added the R1 and R2 read counts together.
 
 | Sample | Reads before | Reads after | Mean length before | Mean length after |
 | --- | --- | --- | --- | --- |
-| A | \- | \- | \- | \- |
-| B | \- | \- | \- | \- |
-| C | \- | \- | \- | \- |
-| D | \- | \- | \- | \- |
+| A | 1,609,300  | 1,609,300  | 150.0  | 150.0  |
+| B | 321,860  | 321,860  | 150.0  | 150.0 |
+| C | 1,609,300  | 1,609,300  | 150.0  | 143.9 |
+| D | 1,609,300  | 1,609,300  | 150.0  | 150.0  |
+
+Sample A changed very little after trimming, which is consistent with it being the problem-free sample.
+
+Sample B also changed very little after trimming. Its main issue was low coverage rather than poor read quality or adapter contamination.
+
+Sample C showed the largest effect of trimming. The number of reads remained the same, but the mean read length decreased from 150 bp to about 143.9 bp. This is consistent with removal of adapter and poly-G sequence from the reads.
+
+Sample D retained nearly all of its reads and had a mean read length close to 150 bp even after fastp. Its original issue was low sequence quality, and the trimming step did not fully correct that problem.
 
 ## Step 3: Alignment (bwa-mem2 + samtools)
 
