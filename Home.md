@@ -997,7 +997,7 @@ I examined two false-positive and two false-negative calls using JBrowse2. I vie
 **Figure caption:** JBrowse2 view of the false-positive A→T SNP in Sample B at `NC_001136.10:1,072,495`. Only one read covers the position in Sample B, and that single read supports the alternate T allele.
 
 This false positive was caused by extremely weak sample-specific evidence. JBrowse2 showed that Sample B had only one read at this position, with zero reads supporting the reference A allele and one read supporting the alternate T allele. Although the site had high total depth across the joint call, Sample B's individual `FORMAT/DP` was only one. The variant also had a very low QUAL score of approximately 4.15. Therefore, the heterozygous call for Sample B was effectively based on a single alternate observation, which is not enough evidence to confidently distinguish a true SNP from a sequencing error. The gentle filter removed this site because its QUAL value was below 20. This example also demonstrates the difference between site-level `INFO/DP` and sample-level `FORMAT/DP`: the genomic site had many reads overall, but Sample B's genotype was supported by only one usable read. 
----
+
 
 #### False Positive 2 — Sample D
 
@@ -1018,8 +1018,6 @@ This false positive was caused by extremely weak sample-specific evidence. JBrow
 
 This false positive was also caused by weak variant evidence. Although multiple alignments were visible in the surrounding region in JBrowse2, bcftools recorded only one high-quality base in the variant evidence at this position, giving `INFO/DP = 1`. The site also had a very low QUAL score of 3.86 and a mapping-quality value of 27. These values indicate low confidence in the SNP call. This is consistent with Sample D's original poor read-quality problem, although the browser view alone does not prove that poor sequence quality was the sole cause. Both the gentle and stringent filters removed this poorly supported call. 
 
----
-
 #### False Negative 1 — Sample B
 
 **Sample:** B  
@@ -1036,7 +1034,7 @@ This false positive was also caused by weak variant evidence. Although multiple 
 **Figure caption:** JBrowse2 view of the false-negative A→G SNP in Sample B at `NC_001133.9:8,027`. Only three reads cover the position in Sample B, and all three support the reference A allele even though the truth genotype is heterozygous A/G.
 
 This false negative is a clear example of allelic dropout caused by low sequencing depth. The truth set indicates that Sample B is heterozygous A/G at this position, but JBrowse2 showed only three reads covering the site and all three supported the reference A allele. No reads supporting the alternate G allele were observed, so bcftools called Sample B homozygous reference (`0/0`). The site itself was strongly supported across the other samples and had a high overall QUAL value, showing that this was not a poor SNP globally. Instead, it was a sample-specific genotyping failure caused by insufficient coverage in Sample B. This is consistent with Sample B's mean depth of only about 4× and its lower overall recall.
----
+
 
 #### False Negative 2 — Sample D
 
