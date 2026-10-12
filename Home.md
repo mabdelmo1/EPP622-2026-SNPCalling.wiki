@@ -715,10 +715,11 @@ The evaluator reports several statistics:
 From the analyses folder that holds all of my analysis, I used:
 
 ```bash
-# Move to the main analyses directory and display the complete analysis directory structure.
+# Move to the main analyses directory...
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses
 tree .
 ```
+
 The complete directory structure was:
 
 ```text
