@@ -8,7 +8,7 @@
 
 Your Name: Mai Abdelmotaleb
 
-Server: UTK ISAAC cluster
+Server: sphinx (UTK ISAAC cluster)
 
 Repository URL: https://github.com/mabdelmo1/EPP622-2026-SNPCalling.git
 
