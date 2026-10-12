@@ -107,7 +107,7 @@ For each biological sample, I added the R1 and R2 values together.
 | C | 1,609,300 | 241,395,000 | Adapter and poly-G issues |
 | D | 1,609,300 | 241,395,000 | Low read quality |
 
-Sample A had a similar number of reads to Samples C and D and did not show the major quality problems intentionally included in the other samples, so I classified it as problem free. Sample B had only 321,860 paired reads in total compared with 1,609,300 reads for Samples A, C, and D, identifying it as the low-coverage sample. Sample C failed the FastQC adapter-content checks for both R1 and R2. This sample corresponded to the adapter/poly-G problem in the simulated dataset.
+Sample A had a similar number of reads to Samples C and D and did not show the major quality problems intentionally included in the other samples, so I classified it as problem free.Sample B had only 321,860 total reads across R1 and R2, corresponding to 160,930 read pairs, compared with 1,609,300 total reads for Samples A, C, and D. This indicated that Sample B would have substantially lower sequencing coverage, which was later confirmed by its approximately 4× mean aligned depth. Sample C failed the FastQC adapter-content checks for both R1 and R2. This sample corresponded to the adapter/poly-G problem in the simulated dataset. Sample D failed the per-base sequence-quality checks for both R1 and R2, identifying it as the low-read-quality sample.
 
 ## Step 2: Read Trimming and Filtering (fastp)
 
@@ -708,52 +708,7 @@ The evaluator reports several statistics:
 - **Recall:** the fraction of true SNPs that were successfully detected. High recall means few false negatives.
 - **F1 score:** a combined measure that balances precision and recall.
 
-### Directory structure
-
-From the main analyses directory, I used:
-
-```bash
-# Move to the analyses directory and display the complete output structure.
-cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses
-tree .
 ```
-
-I pasted the complete output of `tree .` below.
-
-**IMPORTANT:** Replace the directory tree below with the final literal output of `tree .` from the cluster after all files have been created.
-
-```text
-PASTE FINAL TREE OUTPUT HERE
-```
-
-### Results
-
-| Sample | Filter | TP | FP | FN | Precision | Recall | F1 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| A | raw | 4875 | 0 | 125 | 1.0000 | 0.9750 | 0.9873 |
-| A | gentle | 4864 | 0 | 136 | 1.0000 | 0.9728 | 0.9862 |
-| A | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
-| B | raw | 4420 | 23 | 580 | 0.9948 | 0.8840 | 0.9361 |
-| B | gentle | 4417 | 0 | 583 | 1.0000 | 0.8834 | 0.9381 |
-| B | strict | 4346 | 0 | 654 | 1.0000 | 0.8692 | 0.9300 |
-| C | raw | 4871 | 2 | 129 | 0.9996 | 0.9742 | 0.9867 |
-| C | gentle | 4865 | 0 | 135 | 1.0000 | 0.9730 | 0.9863 |
-| C | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
-| D | raw | 4858 | 15 | 142 | 0.9969 | 0.9716 | 0.9841 |
-| D | gentle | 4850 | 1 | 150 | 0.9998 | 0.9700 | 0.9847 |
-| D | strict | 4760 | 0 | 240 | 1.0000 | 0.9520 | 0.9754 |
-
-The truth-set evaluation showed that the samples responded differently to filtering because their original sequencing problems were different.
-
-Sample A already had perfect precision in the raw calls, with zero false positives. Filtering therefore provided little benefit for Sample A and mainly increased false negatives, from 125 in the raw calls to 136 after gentle filtering and 228 after stringent filtering. Its F1 score consequently decreased from 0.9873 to 0.9767 with the strict filter.
-
-Sample B had the poorest recall because of its low sequencing depth. In the raw call set, Sample B had 23 false positives and 580 false negatives, with a recall of only 0.8840. Gentle filtering removed all 23 false positives while increasing false negatives by only three, from 580 to 583. Its F1 score therefore improved slightly from 0.9361 to 0.9381. In contrast, stringent filtering increased the number of false negatives to 654 and reduced recall to 0.8692, showing that aggressive filtering was harmful for this low-coverage sample.
-
-Sample C performed almost as well as the problem-free Sample A. It had only two false positives and 129 false negatives in the raw calls. Gentle filtering removed both false positives while increasing false negatives only slightly to 135. This indicates that the adapter/poly-G contamination was largely mitigated by trimming and did not cause a major loss of SNP-calling accuracy.
-
-Sample D had high coverage but poor read quality. Its raw call set contained 15 false positives, compared with zero in Sample A and only two in Sample C. Gentle filtering reduced these false positives from 15 to one while increasing false negatives only from 142 to 150. Its F1 score therefore improved slightly from 0.9841 to 0.9847. This pattern is consistent with weak or unreliable sequence evidence contributing to some false-positive calls. However, stringent filtering increased Sample D's false negatives to 240 and reduced the F1 score to 0.9754.
-
-Overall, the gentle filter gave the best balance between removing false positives and retaining true variants. The stringent filter achieved perfect precision for all samples, but it did so at the cost of substantially lower recall and many additional false negatives.
 
 ## Directory structure
 
@@ -974,23 +929,51 @@ The complete directory structure was:
 10 directories, 192 files
 ```
 
+### Results
+
+| Sample | Filter | TP | FP | FN | Precision | Recall | F1 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | raw | 4875 | 0 | 125 | 1.0000 | 0.9750 | 0.9873 |
+| A | gentle | 4864 | 0 | 136 | 1.0000 | 0.9728 | 0.9862 |
+| A | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
+| B | raw | 4420 | 23 | 580 | 0.9948 | 0.8840 | 0.9361 |
+| B | gentle | 4417 | 0 | 583 | 1.0000 | 0.8834 | 0.9381 |
+| B | strict | 4346 | 0 | 654 | 1.0000 | 0.8692 | 0.9300 |
+| C | raw | 4871 | 2 | 129 | 0.9996 | 0.9742 | 0.9867 |
+| C | gentle | 4865 | 0 | 135 | 1.0000 | 0.9730 | 0.9863 |
+| C | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
+| D | raw | 4858 | 15 | 142 | 0.9969 | 0.9716 | 0.9841 |
+| D | gentle | 4850 | 1 | 150 | 0.9998 | 0.9700 | 0.9847 |
+| D | strict | 4760 | 0 | 240 | 1.0000 | 0.9520 | 0.9754 |
+
+The truth-set evaluation showed that the samples responded differently to filtering because their original sequencing problems were different.
+
+Sample A already had perfect precision in the raw calls, with zero false positives. Filtering therefore provided little benefit for Sample A and mainly increased false negatives, from 125 in the raw calls to 136 after gentle filtering and 228 after stringent filtering. Its F1 score consequently decreased from 0.9873 to 0.9767 with the strict filter.
+
+Sample B had the poorest recall because of its low sequencing depth. In the raw call set, Sample B had 23 false positives and 580 false negatives, with a recall of only 0.8840. Gentle filtering removed all 23 false positives while increasing false negatives by only three, from 580 to 583. Its F1 score therefore improved slightly from 0.9361 to 0.9381. In contrast, stringent filtering increased the number of false negatives to 654 and reduced recall to 0.8692, showing that aggressive filtering was harmful for this low-coverage sample.
+
+Sample C performed almost as well as the problem-free Sample A. It had only two false positives and 129 false negatives in the raw calls. Gentle filtering removed both false positives while increasing false negatives only slightly to 135. This indicates that the adapter/poly-G contamination was largely mitigated by trimming and did not cause a major loss of SNP-calling accuracy.
+
+Sample D had high coverage but poor read quality. Its raw call set contained 15 false positives, compared with zero in Sample A and only two in Sample C. Gentle filtering reduced these false positives from 15 to one while increasing false negatives only from 142 to 150. Its F1 score therefore improved slightly from 0.9841 to 0.9847. This pattern is consistent with weak or unreliable sequence evidence contributing to some false-positive calls. However, stringent filtering increased Sample D's false negatives to 240 and reduced the F1 score to 0.9754.
+
+Overall, the gentle filter gave the best balance between removing false positives and retaining true variants. The stringent filter achieved perfect precision for all samples, but it did so at the cost of substantially lower recall and many additional false negatives.
+
 ## Assignment Analysis - Questions
 
 ### How did samples differ from each other in read count versus in read quality? Why does each matter for SNP calling?
 
-The four samples differed in both read quantity and read quality, and these differences affected SNP calling in different ways. Samples A, C, and D each started with 1,609,300 total reads across R1 and R2, corresponding to 804,650 read pairs, while Sample B had only 321,860 total reads, corresponding to 160,930 read pairs. Sample B therefore had approximately one-fifth as much sequencing data as Samples A, C, and D. This was reflected after alignment: Sample A had approximately 20.00× mean depth, Sample C had 16.46×, Sample D had 19.13×, but Sample B had only 4.00× mean depth. Sample B's main problem was therefore low sequencing coverage rather than poor alignment, because 100% of its reads mapped and were properly paired. In contrast, Sample D had a normal read count and approximately 19× mean depth but showed poor read quality during FastQC. Sample C had adapter/poly-G contamination, and trimming shortened its reads before alignment. Sample A had both high read quantity and no major QC problem and therefore served as the problem-free sample. :chatgpt-content-reference{index="0"} :chatgpt-content-reference{index="1"}
+The four samples differed in both read quantity and read quality, and these differences affected SNP calling in different ways. Samples A, C, and D each started with 1,609,300 total reads across R1 and R2, corresponding to 804,650 read pairs, while Sample B had only 321,860 total reads, corresponding to 160,930 read pairs. Sample B therefore had approximately one-fifth as much sequencing data as Samples A, C, and D. This was reflected after alignment: Sample A had approximately 20.00× mean depth, Sample C had 16.46×, Sample D had 19.13×, but Sample B had only 4.00× mean depth. Sample B's main problem was therefore low sequencing coverage rather than poor alignment, because 100% of its reads mapped and were properly paired. In contrast, Sample D had a normal read count and approximately 19× mean depth but showed poor read quality during FastQC. Sample C had adapter/poly-G contamination, and trimming shortened its reads before alignment. Sample A had both high read quantity and no major QC problem and therefore served as the problem-free sample. 
 
-Read count and read quality matter for SNP calling for different reasons. Low read count reduces depth, meaning fewer independent observations are available at each genomic position. This is especially important for heterozygous SNPs because, at low depth, one allele may not be sampled at all. Sample B illustrates this clearly: its raw recall was only 0.8840, much lower than the approximately 0.97 recall of Samples A, C, and D, and many of its missed variants were consistent with insufficient allele sampling. Poor read quality creates a different problem because individual nucleotide observations become less reliable. A read may still align correctly while containing an incorrect base that can resemble an alternate allele. Sample D is consistent with this pattern: despite high mapping and coverage, it had 15 false positives in the raw call set. Therefore, high read quantity cannot compensate for unreliable base calls, while high-quality reads are also limited if there are too few of them to adequately sample both alleles. :chatgpt-content-reference{index="2"}
-
+Read count and read quality matter for SNP calling for different reasons. Low read count reduces depth, meaning fewer independent observations are available at each genomic position. This is especially important for heterozygous SNPs because, at low depth, one allele may not be sampled at all. Sample B illustrates this clearly: its raw recall was only 0.8840, much lower than the approximately 0.97 recall of Samples A, C, and D, and many of its missed variants were consistent with insufficient allele sampling. Poor read quality creates a different problem because individual nucleotide observations become less reliable. A read may still align correctly while containing an incorrect base that can resemble an alternate allele. Sample D is consistent with this pattern: despite high mapping and coverage, it had 15 false positives in the raw call set. Therefore, high read quantity cannot compensate for unreliable base calls, while high-quality reads are also limited if there are too few of them to adequately sample both alleles. 
 ---
 
 ### What are the relative merits and drawbacks of filtering? Interpret the above chart in terms of the original quality issues, and how those yielded different outcomes. When is filtering a good idea vs when is it a bad idea? Think specifically about false positives vs false negatives.
 
-Filtering improved the reliability of some SNP calls by removing variants with weak evidence, but it also showed the tradeoff between precision and recall. The raw VCF contained 4,920 SNPs, the gentle filter retained 4,869 SNPs, and the stringent filter retained 4,774 SNPs. The gentle filter excluded sites with `QUAL < 20` or `INFO/DP < 5`, while the stringent filter excluded sites with `QUAL < 30`, `INFO/DP < 10`, or `INFO/MQ < 40`. In general, filtering was effective at reducing false positives. Sample B went from 23 false positives in the raw calls to zero after gentle filtering. Sample C went from two false positives to zero, and Sample D went from 15 false positives to only one. This shows that moderate filtering can remove many weak or unreliable calls. :chatgpt-content-reference{index="3"} :chatgpt-content-reference{index="4"}
+Filtering improved the reliability of some SNP calls by removing variants with weak evidence, but it also showed the tradeoff between precision and recall. The raw VCF contained 4,920 SNPs, the gentle filter retained 4,869 SNPs, and the stringent filter retained 4,774 SNPs. The gentle filter excluded sites with `QUAL < 20` or `INFO/DP < 5`, while the stringent filter excluded sites with `QUAL < 30`, `INFO/DP < 10`, or `INFO/MQ < 40`. In general, filtering was effective at reducing false positives. Sample B went from 23 false positives in the raw calls to zero after gentle filtering. Sample C went from two false positives to zero, and Sample D went from 15 false positives to only one. This shows that moderate filtering can remove many weak or unreliable calls. 
 
-The drawback is that filtering can also remove true variants and therefore increase false negatives. This was most obvious with the stringent filter. In Sample A, false negatives increased from 125 in the raw data to 136 after gentle filtering and then to 228 after stringent filtering. Sample C increased from 129 to 135 and then to 228, while Sample D increased from 142 to 150 and then to 240. Sample B already had many false negatives because of its low coverage, and stringent filtering increased them further from 580 in the raw calls to 654. Although the stringent filter gave a precision of 1.0000 for all samples, it reduced recall substantially because many real variants were removed. :chatgpt-content-reference{index="5"}
+The drawback is that filtering can also remove true variants and therefore increase false negatives. This was most obvious with the stringent filter. In Sample A, false negatives increased from 125 in the raw data to 136 after gentle filtering and then to 228 after stringent filtering. Sample C increased from 129 to 135 and then to 228, while Sample D increased from 142 to 150 and then to 240. Sample B already had many false negatives because of its low coverage, and stringent filtering increased them further from 580 in the raw calls to 654. Although the stringent filter gave a precision of 1.0000 for all samples, it reduced recall substantially because many real variants were removed. 
 
-The original sequencing problems help explain why the samples responded differently. Sample B's main limitation was low coverage, so aggressive filtering was especially harmful because many true variants already had limited read support. Gentle filtering was useful for Sample B because it removed all 23 false positives while increasing false negatives by only three, and its F1 score improved slightly from 0.9361 to 0.9381. Stringent filtering, however, reduced its recall from 0.8840 to 0.8692 and lowered the F1 score to 0.9300. Sample D had high coverage but poor sequence quality, and gentle filtering was particularly effective at removing false-positive calls that were consistent with weak or unreliable evidence. Its false positives decreased from 15 to one, while false negatives increased only from 142 to 150, causing the F1 score to improve slightly from 0.9841 to 0.9847. Overall, filtering is beneficial when the thresholds remove substantially more erroneous calls than true variants. It becomes harmful when the criteria are too aggressive relative to the quality and coverage of the dataset, because true variants are then lost faster than false positives are removed. In this dataset, the gentle filter generally gave the best compromise between precision and recall. :chatgpt-content-reference{index="6"}
+The original sequencing problems help explain why the samples responded differently. Sample B's main limitation was low coverage, so aggressive filtering was especially harmful because many true variants already had limited read support. Gentle filtering was useful for Sample B because it removed all 23 false positives while increasing false negatives by only three, and its F1 score improved slightly from 0.9361 to 0.9381. Stringent filtering, however, reduced its recall from 0.8840 to 0.8692 and lowered the F1 score to 0.9300. Sample D had high coverage but poor sequence quality, and gentle filtering was particularly effective at removing false-positive calls that were consistent with weak or unreliable evidence. Its false positives decreased from 15 to one, while false negatives increased only from 142 to 150, causing the F1 score to improve slightly from 0.9841 to 0.9847. Overall, filtering is beneficial when the thresholds remove substantially more erroneous calls than true variants. It becomes harmful when the criteria are too aggressive relative to the quality and coverage of the dataset, because true variants are then lost faster than false positives are removed. In this dataset, the gentle filter generally gave the best compromise between precision and recall. 
 
 ---
 
