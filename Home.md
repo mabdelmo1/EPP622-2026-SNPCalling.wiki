@@ -719,7 +719,6 @@ From the analyses folder that holds all of my analysis, I used:
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses
 tree .
 ```
-
 The complete directory structure was:
 
 ```text
