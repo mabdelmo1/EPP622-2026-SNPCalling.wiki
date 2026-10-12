@@ -264,14 +264,14 @@ For each biological sample, I added the R1 and R2 read counts and base counts to
 | --- | ---: | ---: | ---: | ---: | ---: |
 | A | 1,609,300 | 1,609,300 | 150.0 | 150.0 | 20.00× |
 | B | 321,860 | 321,860 | 150.0 | 150.0 | 4.00× |
-| C | 1,609,300 | 1,609,300 | 150.0 | 143.9 | 19.17× |
+| C | 1,609,300 | 1,609,300 | 150.0 | 143.8 | 19.17× |
 | D | 1,609,300 | 1,609,300 | 150.0 | 150.0 | 19.99× |
 
 Sample A changed very little after trimming and retained approximately 20.00× theoretical sequencing coverage, which is consistent with it being the problem-free sample.
 
 Sample B also changed very little after trimming, but its theoretical sequencing coverage was only approximately 4.00×. This confirms that its main limitation was insufficient read quantity rather than adapter contamination or trimming-related sequence loss.
 
-Sample C showed the largest effect of trimming. The number of reads remained unchanged, but the mean read length decreased from 150 bp to approximately 143.9 bp. Its theoretical coverage after trimming was approximately 19.17×. This is consistent with removal of adapter/poly-G sequence and other trimmed terminal bases.
+Sample C showed the largest effect of trimming. The number of reads remained unchanged, but the mean read length decreased from 150 bp to approximately 143.8 bp. Its theoretical coverage after trimming was approximately 19.17×. This is consistent with removal of adapter/poly-G sequence and other trimmed terminal bases.
 
 Sample D retained almost all of its sequence and approximately 19.99× theoretical sequencing coverage. Therefore, its main problem was not insufficient sequence quantity, but poor base quality.
 
@@ -995,8 +995,7 @@ I examined two false-positive and two false-negative calls using JBrowse2. I vie
 
 **Figure caption:** JBrowse2 view of the false-positive A→T SNP in Sample B at `NC_001136.10:1,072,495`. Only one read covers the position in Sample B, and that single read supports the alternate T allele.
 
-This false positive was caused by extremely weak sample-specific evidence. JBrowse2 showed that Sample B had only one read at this position, with zero reads supporting the reference A allele and one read supporting the alternate T allele. Although the site had high total depth across the joint call, Sample B's individual `FORMAT/DP` was only one. The variant also had a very low QUAL score of approximately 4.15. Therefore, the heterozygous call for Sample B was effectively based on a single alternate observation, which is not enough evidence to confidently distinguish a true SNP from a sequencing error. The gentle filter removed this site because its QUAL value was below 20. This example also demonstrates the difference between site-level `INFO/DP` and sample-level `FORMAT/DP`: the genomic site had many reads overall, but Sample B's genotype was supported by only one usable read. :chatgpt-content-reference{index="7"}
-
+This false positive was caused by extremely weak sample-specific evidence. JBrowse2 showed that Sample B had only one read at this position, with zero reads supporting the reference A allele and one read supporting the alternate T allele. Although the site had high total depth across the joint call, Sample B's individual `FORMAT/DP` was only one. The variant also had a very low QUAL score of approximately 4.15. Therefore, the heterozygous call for Sample B was effectively based on a single alternate observation, which is not enough evidence to confidently distinguish a true SNP from a sequencing error. The gentle filter removed this site because its QUAL value was below 20. This example also demonstrates the difference between site-level `INFO/DP` and sample-level `FORMAT/DP`: the genomic site had many reads overall, but Sample B's genotype was supported by only one usable read. 
 ---
 
 #### False Positive 2 — Sample D
@@ -1016,7 +1015,7 @@ This false positive was caused by extremely weak sample-specific evidence. JBrow
 
 **Figure caption:** JBrowse2 view of the false-positive C→T SNP in Sample D at `NC_001136.10:13,644`. The VCF reports QUAL = 3.86, site-level DP = 1, and MQ = 27, indicating very weak evidence for the alternate allele.
 
-This false positive was also caused by weak variant evidence. Although multiple alignments were visible in the surrounding region in JBrowse2, bcftools recorded only one high-quality base in the variant evidence at this position, giving `INFO/DP = 1`. The site also had a very low QUAL score of 3.86 and a mapping-quality value of 27. These values indicate low confidence in the SNP call. This is consistent with Sample D's original poor read-quality problem, although the browser view alone does not prove that poor sequence quality was the sole cause. Both the gentle and stringent filters removed this poorly supported call. :chatgpt-content-reference{index="8"}
+This false positive was also caused by weak variant evidence. Although multiple alignments were visible in the surrounding region in JBrowse2, bcftools recorded only one high-quality base in the variant evidence at this position, giving `INFO/DP = 1`. The site also had a very low QUAL score of 3.86 and a mapping-quality value of 27. These values indicate low confidence in the SNP call. This is consistent with Sample D's original poor read-quality problem, although the browser view alone does not prove that poor sequence quality was the sole cause. Both the gentle and stringent filters removed this poorly supported call. 
 
 ---
 
@@ -1035,8 +1034,7 @@ This false positive was also caused by weak variant evidence. Although multiple 
 
 **Figure caption:** JBrowse2 view of the false-negative A→G SNP in Sample B at `NC_001133.9:8,027`. Only three reads cover the position in Sample B, and all three support the reference A allele even though the truth genotype is heterozygous A/G.
 
-This false negative is a clear example of allelic dropout caused by low sequencing depth. The truth set indicates that Sample B is heterozygous A/G at this position, but JBrowse2 showed only three reads covering the site and all three supported the reference A allele. No reads supporting the alternate G allele were observed, so bcftools called Sample B homozygous reference (`0/0`). The site itself was strongly supported across the other samples and had a high overall QUAL value, showing that this was not a poor SNP globally. Instead, it was a sample-specific genotyping failure caused by insufficient coverage in Sample B. This is consistent with Sample B's mean depth of only about 4× and its lower overall recall. :chatgpt-content-reference{index="9"}
-
+This false negative is a clear example of allelic dropout caused by low sequencing depth. The truth set indicates that Sample B is heterozygous A/G at this position, but JBrowse2 showed only three reads covering the site and all three supported the reference A allele. No reads supporting the alternate G allele were observed, so bcftools called Sample B homozygous reference (`0/0`). The site itself was strongly supported across the other samples and had a high overall QUAL value, showing that this was not a poor SNP globally. Instead, it was a sample-specific genotyping failure caused by insufficient coverage in Sample B. This is consistent with Sample B's mean depth of only about 4× and its lower overall recall.
 ---
 
 #### False Negative 2 — Sample D
@@ -1052,7 +1050,7 @@ This false negative is a clear example of allelic dropout caused by low sequenci
 
 **Figure caption:** JBrowse2 view of the false-negative G→A SNP in Sample D at `NC_001133.9:160,949`. Nineteen reads cover the position, but all 19 support the reference G allele and none support the true alternate A allele.
 
-This false negative differed from the Sample B example because the site did not have low total read depth. JBrowse2 showed 19 reads covering the position in Sample D, but all 19 supported the reference G allele and none supported the alternate A allele. The immediate cause of the false negative was therefore failure to observe the alternate allele in the aligned reads. Because no A-supporting reads were present, bcftools had no evidence from the observed reads to call the true heterozygous G/A genotype, and the site was absent from the raw SNP VCF. This can be described as allele dropout at the observed-read level, but the browser view alone does not establish why the alternate allele was absent. Sample D had poor overall read quality, which may have contributed to its variant-calling errors, but this individual site does not prove that poor quality was the specific cause. :chatgpt-content-reference{index="10"}
+This false negative differed from the Sample B example because the site did not have low total read depth. JBrowse2 showed 19 reads covering the position in Sample D, but all 19 supported the reference G allele and none supported the alternate A allele. The immediate cause of the false negative was therefore failure to observe the alternate allele in the aligned reads. Because no A-supporting reads were present, bcftools had no evidence from the observed reads to call the true heterozygous G/A genotype, and the site was absent from the raw SNP VCF. This can be described as allele dropout at the observed-read level, but the browser view alone does not establish why the alternate allele was absent. Sample D had poor overall read quality, which may have contributed to its variant-calling errors, but this individual site does not prove that poor quality was the specific cause. 
 
 Overall, these four examples illustrate two different mechanisms of SNP-calling error. The false positives occurred when extremely weak alternate-allele evidence was interpreted as a variant. In contrast, the false negatives occurred because the true alternate allele was not represented in the reads available to the caller. Low sequencing depth clearly explains this in Sample B, while Sample D shows that failure to observe the alternate allele can also occur at a site with apparently adequate coverage. These examples also demonstrate why filtering often improves precision by removing weak false-positive calls but can reduce recall if true variants with limited evidence are removed.
 
