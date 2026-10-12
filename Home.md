@@ -727,15 +727,107 @@ tree .
 | D | gentle | 4850 | 1 | 150 | 0.9998 | 0.9700 | 0.9847 |
 | D | strict | 4760 | 0 | 240 | 1.0000 | 0.9520 | 0.9754 |
 
-## Assignment Analysis - Questions to answer
+## Assignment Analysis - Questions
 
-Minimum one paragraph each.
+### How did samples differ from each other in read count versus in read quality? Why does each matter for SNP calling?
 
-> How did samples differ from each other in read count versus in read quality? Why does each matter for SNP calling?
+The four samples differed in both read quantity and read quality, and these differences affected SNP calling in different ways. Samples A, C, and D each started with 1,609,300 reads, while Sample B had only 321,860 reads, approximately one-fifth as many. This difference was also apparent after alignment: Sample A had approximately 20× mean depth, Sample C had 16.46×, Sample D had 19.13×, but Sample B had only 4× mean depth. Sample B therefore represented primarily a **low-coverage problem**, rather than a poor mapping problem, because 100% of its reads mapped and were properly paired. In contrast, the major issue for Sample D was **low read quality**. It still had approximately 19× depth and nearly 100% mapping, but poor base-quality scores can make individual nucleotide observations less reliable. Sample C had adapter/poly-G contamination, and trimming reduced its mean read length and final depth to 16.46×, although it still retained enough good-quality sequence for strong variant calling. Sample A was the problem-free control and had both high read count and high-quality data.
 
-> What are the relative merits and drawbacks of filtering? Interpret the above chart in terms of the original quality issues, and how those yielded different outcomes. When is filtering a good idea vs when it is it a bad idea? Think specifically about false positives vs false negatives.
+Read count and read quality matter for SNP calling for different reasons. Low read count reduces sequencing depth, which decreases the number of independent observations supporting each allele. This is particularly problematic for heterozygous SNPs because, by chance, a low-depth site may contain only reads from one of the two alleles. This was evident in Sample B: its raw SNP recall was only 0.8840, substantially lower than the approximately 0.97 recall of the other samples, and its heterozygous recall was only 0.8368. In contrast, low read quality increases uncertainty in the bases themselves and can produce incorrect alternate bases, which can lead to false-positive SNP calls. Sample D illustrates this problem: despite having much higher coverage than Sample B, its raw call set contained 15 false positives. Therefore, having many reads is not sufficient if those reads contain unreliable bases, while high-quality reads are also limited if there are too few of them to adequately sample both alleles.
 
-> Pick **two false negatives** and **two false positives**, from any sample. For each, tell me the sample, tell me the chromosome and coordinate location, put in a screenshot of IGV or JBrowse, and explain the specific cause of the FN or FP call.
+---
+
+### What are the relative merits and drawbacks of filtering? Interpret the above chart in terms of the original quality issues, and how those yielded different outcomes. When is filtering a good idea vs when is it a bad idea? Think specifically about false positives vs false negatives.
+
+Filtering improved the reliability of the SNP calls by removing variants with weak evidence, but it also demonstrated the tradeoff between **precision and recall**. The raw dataset contained 4,920 SNPs, which decreased to 4,869 after gentle filtering and 4,774 after stringent filtering. The gentle filter removed variants with QUAL < 20 or total site depth < 5, while the stringent filter used higher thresholds of QUAL < 30, total depth < 10, or mapping quality < 40. In general, filtering reduced false positives very effectively. For example, Sample B had 23 false positives in the raw calls, but gentle filtering reduced this to zero. Sample C went from two false positives to zero, and Sample D went from 15 false positives to only one. Thus, filtering was particularly useful for removing weak calls caused by low coverage, sequencing error, or other unreliable evidence.
+
+However, filtering also removed true SNPs, increasing the number of false negatives. This effect was most obvious with stringent filtering. In Sample A, false negatives increased from 125 in the raw data to 136 after gentle filtering and then to 228 after stringent filtering. Sample C showed a similar pattern, increasing from 129 to 135 and then 228. Sample D increased from 142 false negatives in the raw data to 150 with gentle filtering and 240 with stringent filtering. Sample B, which already suffered from low coverage, was affected most strongly: its false negatives increased from 580 raw to 583 with gentle filtering and then 654 with stringent filtering. Therefore, although the strict filter produced a precision of 1.0000 for every sample by eliminating all false positives, it reduced recall because many real variants were also removed.
+
+The original sequencing problems help explain these different outcomes. Sample B's main limitation was low coverage, so aggressive filtering was especially harmful because many true SNPs already had limited read support. Increasing the filtering thresholds removed additional true variants and further reduced its recall from 0.8840 in the raw data to 0.8692 after stringent filtering. Sample D had high coverage but poor read quality, so filtering was more beneficial for removing false positive calls generated by unreliable bases. Gentle filtering reduced Sample D's false positives from 15 to one while only increasing false negatives from 142 to 150, and its F1 score actually improved slightly from 0.9841 to 0.9847. Overall, the gentle filter gave the best balance between removing false positives and retaining true variants. Filtering is a good idea when weakly supported or error-prone calls need to be removed, especially when sequencing depth is sufficient. It becomes less useful when thresholds are so restrictive that they remove large numbers of true variants. This is particularly important for low-coverage data, where stringent filtering can convert an already limited amount of evidence into even more false negatives.
+
+---
+
+### Investigation of Two False Positives and Two False Negatives
+
+I examined two false-positive and two false-negative calls in JBrowse2 to determine what specifically caused the incorrect SNP calls. I used the raw VCF together with the aligned BAM files so that I could compare the variant calls with the actual reads supporting each genomic position.
+
+#### False Positive 1 — Sample B
+
+**Sample:** B  
+**Chromosome:** `NC_001136.10`  
+**Coordinate:** `1,072,495`  
+**Reference allele:** A  
+**Alternate allele:** T  
+**Called genotype:** 0/1  
+**QUAL:** 4.15  
+**Sample depth:** 1
+
+<img width="959" height="560" alt="FP1" src="https://github.com/user-attachments/assets/99ac0429-982c-40a7-af47-00f541ab7a01" />
+
+**Figure caption:** JBrowse2 view of the false-positive A→T SNP in Sample B at `NC_001136.10:1,072,495`. Only one read covers the position in Sample B, and that single read supports T rather than the reference A.
+
+This false positive was caused by extremely weak sample-specific evidence. JBrowse2 showed that Sample B had only one read at this position, with zero reads supporting the reference A allele and one read supporting T. Although the total site depth across all four samples was high, Sample B itself had a depth of only one. The SNP also had a very low QUAL score of approximately 4.15. Therefore, the heterozygous call was essentially based on a single alternate observation, which is insufficient to confidently distinguish a real variant from a sequencing error. This SNP was removed by gentle filtering because its QUAL score was below 20. This example also demonstrates why site-level depth and individual-sample depth are different: other samples provided many reads at this genomic position, but the genotype for Sample B was supported by only one read.
+
+---
+
+#### False Positive 2 — Sample D
+
+**Sample:** D  
+**Chromosome:** `NC_001136.10`  
+**Coordinate:** `13,644`  
+**Reference allele:** C  
+**Alternate allele:** T  
+**Called genotype:** 1/1  
+**QUAL:** 3.86  
+**Site-level depth:** 1  
+**Mapping quality:** 27
+
+
+<img width="959" height="557" alt="FP2" src="https://github.com/user-attachments/assets/07cfac70-a431-4b3e-905d-208ebf5a5448" />
+
+**Figure caption:** JBrowse2 view of the false-positive C→T SNP in Sample D at `NC_001136.10:13,644`. The VCF reports QUAL = 3.86, site-level DP = 1, and MQ = 27, demonstrating very weak evidence for the alternate allele.
+
+This false positive was also caused by unreliable alternate-allele evidence. Although many reads can be seen aligned across the surrounding genomic region, the bcftools VCF retained only one high-quality base as evidence at this SNP, and that base supported the alternate T allele. The variant had a very low QUAL score of 3.86 and an MQ of only 27. Both measurements indicate low confidence in the call. This is consistent with the original quality problem observed for Sample D, which had poor base-quality scores despite relatively high sequencing depth. Therefore, high overall coverage did not prevent erroneous individual bases from generating false SNP evidence. Both the gentle and stringent filters appropriately removed this poorly supported call.
+
+---
+
+#### False Negative 1 — Sample B
+
+**Sample:** B  
+**Chromosome:** `NC_001133.9`  
+**Coordinate:** `8,027`  
+**Reference allele:** A  
+**Alternate allele:** G  
+**Truth genotype:** 0/1  
+**Called genotype:** 0/0  
+**Sample depth:** 3
+
+
+<img width="959" height="563" alt="FN1" src="https://github.com/user-attachments/assets/7dbd433d-030d-4652-9a74-b08213f49543" />
+
+**Figure caption:** JBrowse2 view of the false-negative A→G SNP in Sample B at `NC_001133.9:8,027`. Only three reads cover the site in Sample B, and all three support the reference A allele even though the truth genotype is heterozygous A/G.
+
+This false negative provides a direct example of how low sequencing depth can cause **allelic dropout**. The truth set indicates that Sample B is heterozygous A/G at this site, but only three high-quality reads covered the position in Sample B. JBrowse2 showed that all three reads supported the reference A allele, while zero reads contained the alternate G allele. Consequently, bcftools had no evidence of the G allele in Sample B and called the genotype `0/0`. The SNP itself was strongly supported across the other samples, with a site QUAL of approximately 534, so this was not a poor SNP globally. Instead, it was specifically a Sample B genotyping failure caused by insufficient coverage. This example is consistent with Sample B's overall mean depth of only about 4× and its much lower heterozygous SNP recall.
+
+---
+
+#### False Negative 2 — Sample D
+
+**Sample:** D  
+**Chromosome:** `NC_001133.9`  
+**Coordinate:** `160,949`  
+**Reference allele:** G  
+**Alternate allele:** A  
+**Truth genotype:** 0/1
+
+
+<img width="662" height="506" alt="FN2" src="https://github.com/user-attachments/assets/19eb772a-fe32-4180-927f-0eef4c076dba" />
+
+**Figure caption:** JBrowse2 view of the false-negative G→A SNP in Sample D at `NC_001133.9:160,949`. Nineteen reads cover the position, but all 19 support the reference G allele and none support the true alternate A allele.
+
+The second false negative had a different cause from the low-depth Sample B example. Sample D had adequate coverage at this position: JBrowse2 showed 19 reads covering the site. However, all 19 reads supported the reference G allele and none contained the alternate A allele, even though the truth genotype was heterozygous G/A. Therefore, bcftools had no evidence from the observed reads to call a variant and the position was absent from the raw SNP VCF. This is consistent with allelic dropout, but unlike Sample B, it cannot be explained simply by low sequencing depth. Sample D had poor overall sequence quality, which may have contributed to its variant-calling problems, but the JBrowse view alone cannot determine exactly why the alternate allele was absent. The evidence directly shows that the failure occurred because no A-supporting reads were observed at the site.
+
+Overall, these four sites demonstrate two different mechanisms that affect SNP accuracy. False positives occurred when very weak alternate-allele evidence was interpreted as a variant, particularly when only one usable alternate observation was present. False negatives occurred when a true alternate allele was not represented in the observed reads. Low coverage clearly caused this problem in Sample B, while Sample D demonstrated that allelic dropout can also occur at a site with adequate total read depth. These examples explain why filtering can improve precision by removing weak false-positive calls, but also why overly strict filtering can reduce recall by eliminating true variants with limited evidence.
 
 ## AI Analysis - Pipeline Audit
 
