@@ -290,6 +290,7 @@ Sample B also changed very little during trimming. All 321,860 reads were retain
 Sample C was affected much more strongly by trimming. fastp detected Illumina TruSeq adapter sequences in both R1 and R2. In total, 620,802 reads had adapter sequence trimmed, and 32,042 reads were removed as adapter dimers. After trimming, Sample C had 1,577,258 reads instead of 1,609,300, and its mean read length decreased from 150 bp to approximately 125.9 bp. Its theoretical coverage also decreased to approximately 16.44×. These results show that Sample C contained substantial adapter contamination and that paired-end adapter detection removed a large amount of non-biological sequence.
 
 Sample D retained essentially all of its sequence, with 1,609,300 reads after trimming and approximately 19.99× theoretical coverage. fastp did not remove reads for low quality, so the poor-quality bases identified during the initial FastQC step were largely still present for alignment. This means trimming did not correct Sample D's main problem, which was low base quality rather than adapter contamination or low read count.
+After adding --detect_adapter_for_pe, I re-ran the trimming, alignment, variant calling, filtering, and truth-set evaluation steps so that all downstream results were based on the corrected trimmed reads.
 
 ## Step 3: Alignment (bwa-mem2 + samtools)
 
@@ -499,12 +500,16 @@ After alignment, I used `bcftools mpileup` and `bcftools call` to identify SNPs 
 ### Commands
 
 ```bash
-# Move to the bcftools analysis directory.
-cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools
+# Move to the analyses directory and create the variant-calling directory if needed.
+cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses
+mkdir -p 04_bcftools
+cd 04_bcftools
 
 # Activate the Conda environment containing bcftools.
 conda activate snps
-```
+
+# Confirm that bcftools is available.
+which bcftools
 
 I created a text file listing the four BAM files that would be used for joint variant calling.
 
@@ -826,6 +831,8 @@ The final directory structure was:
 │   ├── Sample_C_R2_fastqc.html
 │   ├── Sample_C_R2_fastqc.zip
 │   ├── Sample_D_R1_fastqc.html
+│   ├── Sample_D_R1_fastqc.zip
+│   ├── Sample_D_R2_fastqc.html
 │   └── Sample_D_R2_fastqc.zip
 ├── 02_fastp
 │   ├── fastqc_trimmed
