@@ -1267,15 +1267,19 @@ This false positive was caused by extremely weak sample-specific evidence. JBrow
 **Alternate allele:** T  
 **Called genotype:** `1/1`  
 **QUAL:** 3.86  
-**Site-level depth:** 1  
+**VCF site depth:** 1  
 **Mapping quality:** 27
 
 <img width="959" height="557" alt="FP2" src="https://github.com/user-attachments/assets/17b50d19-bfaf-45ea-ae26-365b01737678" />
 
 
-**Figure caption:** JBrowse2 view of the false-positive C→T SNP in Sample D at `NC_001136.10:13,644`. The VCF reports QUAL = 3.86, site-level DP = 1, and MQ = 27, indicating very weak evidence for the alternate allele.
+**Figure caption:** JBrowse2 view of the false-positive C→T SNP in Sample D at `NC_001136.10:13,644`. Several reads overlap the region, but most have very low mapping quality.
 
-This false positive was also caused by weak variant evidence. Although multiple alignments were visible in the surrounding region in JBrowse2, bcftools recorded only one high-quality base in the variant evidence at this position, giving `INFO/DP = 1`. The site also had a very low QUAL score of 3.86 and a mapping-quality value of 27. These values indicate low confidence in the SNP call. This is consistent with Sample D's original poor read-quality problem, although the browser view alone does not prove that poor sequence quality was the sole cause. Both the gentle and stringent filters removed this poorly supported call. 
+This site initially looked confusing because JBrowse2 showed many reads overlapping the position, while the raw VCF reported only `DP=1`. I checked the BAM directly with `samtools depth` and found 16 aligned reads at the position. However, when I required the same minimum mapping quality used during variant calling (`MAPQ >= 5`), only one alignment remained.
+
+This explains why the VCF contained only one usable read at the site. My `bcftools mpileup` command used `-q 5`, so reads with mapping quality below 5 were excluded before variant calling. The one remaining read supported the alternate T allele, and bcftools called Sample D `1/1`, but the site had a very low QUAL value of 3.86.
+
+The main problem at this site was therefore poor mapping confidence rather than simply low sequencing depth. There were many alignments in the BAM, but almost all of them were too ambiguously mapped to contribute to the variant call. This also explains why the gentle filter removed the SNP: its QUAL value was below 20.
 
 #### False Negative 1 — Sample B
 
@@ -1295,22 +1299,32 @@ This false positive was also caused by weak variant evidence. Although multiple 
 This false negative is a clear example of allelic dropout caused by low sequencing depth. The truth set indicates that Sample B is heterozygous A/G at this position, but JBrowse2 showed only three reads covering the site and all three supported the reference A allele. No reads supporting the alternate G allele were observed, so bcftools called Sample B homozygous reference (`0/0`). The site itself was strongly supported across the other samples and had a high overall QUAL value, showing that this was not a poor SNP globally. Instead, it was a sample-specific genotyping failure caused by insufficient coverage in Sample B. This is consistent with Sample B's mean depth of only about 4× and its lower overall recall.
 
 
-#### False Negative 2 — Sample D
+#### False Negative 2 — Sample D, caused by stringent filtering
 
 **Sample:** D  
 **Chromosome:** `NC_001133.9`  
-**Coordinate:** `160,949`  
-**Reference allele:** G  
-**Alternate allele:** A  
-**Truth genotype:** `0/1`
+**Coordinate:** `205,684`  
+**Reference allele:** T  
+**Alternate allele:** C  
+**Truth genotype:** `0/1`  
+**Raw called genotype:** `0/1`  
+**Raw QUAL:** 283.221  
+**Sample-specific depth:** 18  
+**Allele depth:** 7 reference, 11 alternate  
+**Site-level depth:** 35  
+**Mapping quality:** 35
 
-<img width="662" height="506" alt="FN2" src="https://github.com/user-attachments/assets/afc1e2dd-1e43-410a-b6ca-c864d158b829" />
+<img width="959" height="554" alt="FN2u" src="https://github.com/user-attachments/assets/d5e2acbb-74fd-4086-a775-0a109aa2f2ec" />
 
-**Figure caption:** JBrowse2 view of the false-negative G→A SNP in Sample D at `NC_001133.9:160,949`. Nineteen reads cover the position, but all 19 support the reference G allele and none support the true alternate A allele.
+**Figure caption:** JBrowse2 view of the true T→C heterozygous SNP in Sample D at `NC_001133.9:205,684`. The raw VCF correctly called the site, and the Sample D alignment shows support for the alternate C allele. The site had high QUAL (283.221) and sufficient depth, but its site-level mapping quality was 35, so it was removed by the stringent `INFO/MQ < 40` filter.
 
-This false negative differed from the Sample B example because the site did not have low total read depth. JBrowse2 showed 19 reads covering the position in Sample D, but all 19 supported the reference G allele and none supported the alternate A allele. The immediate cause of the false negative was therefore failure to observe the alternate allele in the aligned reads. Because no A-supporting reads were present, bcftools had no evidence from the observed reads to call the true heterozygous G/A genotype, and the site was absent from the raw SNP VCF. This can be described as allele dropout at the observed-read level, but the browser view alone does not establish why the alternate allele was absent. Sample D had poor overall read quality, which may have contributed to its variant-calling errors, but this individual site does not prove that poor quality was the specific cause. 
+This false negative was different from the low-coverage example in Sample B because the raw SNP call was actually correct. In the raw VCF, Sample D was called heterozygous (`0/1`) at this position with a sample depth of 18 and allele depths of 7 reference and 11 alternate reads. The site also had a high QUAL value of 283.221 and a total site depth of 35.
 
-Overall, these four examples illustrate two different mechanisms of SNP-calling error. The false positives occurred when extremely weak alternate-allele evidence was interpreted as a variant. In contrast, the false negatives occurred because the true alternate allele was not represented in the reads available to the caller. Low sequencing depth clearly explains this in Sample B, while Sample D shows that failure to observe the alternate allele can also occur at a site with apparently adequate coverage. These examples also demonstrate why filtering often improves precision by removing weak false-positive calls but can reduce recall if true variants with limited evidence are removed.
+I checked the BAM directly and found approximately 20 reads covering the position. The pileup also showed support for both the reference T allele and the alternate C allele, so there was clear read evidence for a heterozygous SNP.
+
+The site became a false negative only after stringent filtering. My stringent filter excluded variants when `QUAL < 30`, `INFO/DP < 10`, or `INFO/MQ < 40`. This SNP passed the QUAL and depth requirements, but its mapping-quality value was 35, which was below the required MQ threshold of 40.
+
+This is a useful example of the cost of aggressive filtering. The stringent filter removed a true SNP even though the genotype had substantial support from both alleles. In this case, increasing the mapping-quality threshold improved overall precision but also reduced recall by removing a valid variant.
 
 ## AI Analysis - Pipeline Audit
 
@@ -1321,30 +1335,56 @@ Overall, these four examples illustrate two different mechanisms of SNP-calling 
 **Exact prompt:**  
 "Write a complete short-read SNP-calling pipeline for a haploid fungal genome, starting from paired-end FASTQ files and ending with a filtered VCF file."
 
-### Three things it got right.
+### Three things it got right
 
-The AI-generated pipeline got several important parts of the SNP-calling workflow correct. First, it proposed a logical overall workflow consisting of read cleaning with `fastp`, alignment with BWA-MEM2, BAM processing with samtools, and variant calling with `bcftools mpileup` followed by `bcftools call`. This closely matched the major stages that we later performed in the laboratory exercises. Second, it included a read group during alignment using the `SM` field. This is important because the sample name stored in the BAM read group is used by downstream programs to identify samples correctly during variant calling. Third, it included multiple quality-control steps rather than treating variant calling as a single command. For example, it generated fastp reports, samtools flagstat and stats reports, calculated sequencing depth, indexed BAM and VCF files, and generated bcftools statistics. These were useful choices because the labs showed that read quality, read depth, mapping quality, and variant quality all need to be evaluated separately rather than assuming that a pipeline is accurate simply because it produces a VCF. The AI also correctly stated that filtering thresholds such as QUAL, depth, and allele fraction should not be treated as universal constants and should be evaluated using the characteristics of the actual dataset.
+The AI-generated pipeline got the overall structure of the SNP-calling workflow right. It included read preprocessing with `fastp`, alignment with BWA-MEM2, BAM processing with `samtools`, and variant calling using `bcftools mpileup` followed by `bcftools call`. After doing the class exercises myself, this general order made sense because each step prepares the data for the next one.
+
+It also included read groups during alignment. The pipeline added an `SM` field for the sample name, which is important because downstream variant-calling software needs to distinguish between samples correctly. This became especially relevant in this assignment because all four samples were called jointly.
+
+Another useful part of the AI pipeline was that it included quality-control checks at several stages instead of only producing a final VCF. It suggested examining read quality, BAM statistics, depth, and VCF statistics. The class exercise showed why these measurements need to be considered separately. For example, Sample B had essentially complete mapping but only about 4× depth, while Sample D had close to 19× depth but poor read quality. Looking only at mapping percentage would not have identified either problem correctly.
 
 ### Three things you don't understand and would want to learn more about before using. Or do you understand all of it? If so be ready to answer questions about it.
 
-After completing the labs, I understand most of the overall pipeline, but there are still parts that I would want to investigate more before using the AI-generated workflow in a real project. One is the decision to mark PCR or optical duplicates with `samtools markdup`. I understand what duplicate marking does, but I would want to know when it is appropriate for a particular library preparation and whether marking or removing duplicates could incorrectly eliminate genuine high-coverage biological signal. A second area is the alternate-allele fraction filter of 0.90. The AI used this because the prompt specified a haploid fungal genome and assumed a clonal isolate, but I would want to inspect the allele-frequency distribution before deciding that 0.90 is an appropriate cutoff. Mixed cultures, contamination, duplicated genomic regions, or unexpected ploidy could result in lower allele fractions even when a biological variant is real. A third area I would want to understand more deeply is the maximum-depth cutoff of approximately three times the genome-wide mean depth. I understand the reasoning that extremely high coverage can indicate repetitive or collapsed regions, but I would not want to apply a fixed rule without first examining the actual depth distribution of the dataset. The labs showed that filtering thresholds should be evaluated in the context of the specific sequencing data rather than copied automatically from a generic pipeline.
+There are several parts of the AI-generated pipeline that I understand conceptually but would want to investigate more before applying them to a real dataset.
+
+One is duplicate marking with `samtools markdup`. I understand that duplicate reads can result from PCR amplification or optical duplication and can give excessive weight to the same original DNA fragment. However, I would want to know more about when duplicate marking is appropriate for a particular library preparation and whether apparent duplicate reads could sometimes represent legitimate high-coverage biological signal.
+
+I would also want to examine the allele-fraction threshold suggested by the AI pipeline. The pipeline used a high alternate-allele fraction cutoff because the original prompt specified a haploid and presumably clonal fungal genome. That assumption may be reasonable for that specific situation, but I would not apply the same cutoff automatically to every dataset. Mixed populations, contamination, repetitive regions, unexpected ploidy, or other biological factors could produce real variants with lower allele fractions.
+
+A third area I would investigate further is the use of a maximum-depth cutoff based on a multiple of the genome-wide mean depth. Very high depth can indicate repetitive or collapsed regions, so the idea is reasonable, but I would first examine the actual depth distribution of the dataset. This assignment showed that fixed filtering thresholds can remove true variants, so I would want evidence from the dataset before choosing a maximum-depth cutoff.
 
 ### How specifically would you assess the results of this pipeline for accuracy?
 
-I would assess the accuracy of the pipeline at multiple stages instead of evaluating only the final filtered VCF. First, I would examine the raw and trimmed FASTQ files using FastQC and MultiQC to identify problems such as poor base quality, adapter contamination, poly-G sequence, unusual read counts, or major sequence-quality differences between samples. I would then evaluate the aligned BAM files using mapping percentage, properly paired percentage, and mean sequencing depth. These measurements would help determine whether errors are caused by insufficient sequencing quantity, poor read quality, or alignment problems.
+I would evaluate the pipeline at multiple stages rather than judging it only from the final filtered VCF.
 
-For the variant calls, I would compare raw and filtered VCF statistics and examine metrics such as QUAL, depth, and mapping quality. If a truth set were available, I would directly calculate true positives, false positives, false negatives, precision, recall, and F1 score. This assignment showed why that is important. For example, Sample B had 23 false positives and 580 false negatives in the raw call set. Gentle filtering removed all 23 false positives while increasing the number of false negatives by only three, producing a slight improvement in F1 score from 0.9361 to 0.9381. However, stringent filtering increased the false negatives to 654 and reduced the F1 score to 0.9300. Therefore, a filtered VCF may appear cleaner while actually losing a substantial number of true variants. I would also inspect representative false-positive and false-negative sites in JBrowse2 or IGV so that the numerical results could be compared with the underlying reads. This would help determine whether individual errors are caused by low depth, lack of alternate-allele support, weak mapping, or other problems. I would therefore assess pipeline accuracy using both quantitative performance metrics and direct inspection of the sequencing evidence.
+First, I would examine the raw and trimmed reads with FastQC and MultiQC. I would look for problems such as low base quality, adapter contamination, abnormal sequence content, and differences in read count between samples. I would then examine the BAM files using mapping percentage, properly paired percentage, and sequencing depth.
+
+These measurements helped distinguish the problems in this assignment. Sample B had 100% mapping but only about 4× mean depth, so its main limitation was low coverage. Sample D had close to 19× depth and high mapping but still had poor read quality. Those two samples would look similar if I only considered mapping percentage.
+
+For the variant calls, I would compare raw and filtered VCFs and examine values such as QUAL, depth, allele depth, and mapping quality. If a truth set were available, I would calculate true positives, false positives, false negatives, precision, recall, and F1 score.
+
+The results from this assignment showed why this comparison is important. For Sample B, gentle filtering removed all 23 raw false positives while increasing false negatives only from 578 to 581, so the F1 score improved slightly from 0.9364 to 0.9383. In contrast, stringent filtering increased the false negatives to 653 and reduced the F1 score to 0.9301. A VCF can therefore look cleaner after filtering while actually losing more real variants.
+
+I would also inspect selected sites directly in JBrowse2 or IGV. The false-positive and false-negative examples in this assignment showed that numerical summaries alone do not always explain why a call failed. Looking at the reads made it possible to distinguish low sample depth, poor mapping quality, lack of alternate-allele support, and variants that were correctly called but later removed by filtering.
 
 ### What did the labs teach you that turned out to matter for evaluating the AI-generated code?
 
-The labs taught me several concepts that were necessary for evaluating the AI-generated pipeline rather than simply running it. One important lesson was the difference between read count, sequencing depth, read quality, and mapping quality. Sample B showed that reads can map extremely well while still providing insufficient coverage for reliable SNP genotyping. It had 100% mapping but only approximately 4× mean depth and had the lowest recall of the four samples. Sample D demonstrated the opposite problem: it had approximately 19× depth and 100% mapping but poor read quality, and it produced more raw false positives than the high-quality control sample.
+The labs gave me enough background to evaluate the assumptions in the AI-generated pipeline instead of only checking whether the commands ran.
 
-The labs also taught me the difference between site-level and sample-level annotations in a VCF. In particular, `INFO/DP` describes depth at the site across the joint call, while `FORMAT/DP` describes depth for an individual sample. This became important during the false-positive investigation because a site could have high overall depth while one sample's genotype was supported by only a single read. I also learned how `bcftools mpileup` and `bcftools call` work together: mpileup summarizes the aligned read evidence and calculates genotype likelihoods, while call converts that evidence into SNP and genotype calls. Finally, the truth-set evaluation showed that filtering is not automatically beneficial. Increasing stringency reduced false positives but also increased false negatives and reduced recall. These lessons made it possible to evaluate whether each AI-generated step was appropriate instead of assuming that a command was correct simply because it ran successfully.
+One of the most useful things was learning the difference between read count, sequencing depth, base quality, and mapping quality. These are related but they do not describe the same problem. Sample B showed that almost every read can map correctly while the sample still has too little coverage for reliable SNP genotyping. Sample D showed the opposite situation: it had relatively high coverage and mapping but poor read quality.
+
+The labs also made the difference between site-level and sample-level VCF information much clearer. For example, `INFO/DP` describes depth for the variant site across the joint call, while the sample's `FORMAT/DP` describes the depth for one individual sample. This mattered during the false-positive investigation because a site could have reasonable total depth while one sample had almost no usable evidence.
+
+Another important lesson was understanding what happens between `bcftools mpileup` and `bcftools call`. `mpileup` evaluates the read evidence and calculates genotype likelihood information, while `call` uses that information to produce variant and genotype calls. Because I understood that process, I could interpret why the `-q 5` mapping-quality cutoff caused most reads at one false-positive site to be excluded before variant calling.
+
+Finally, the labs showed that filtering always involves a tradeoff. Increasing filter stringency usually reduced false positives, but it also increased false negatives. The Sample D SNP at `NC_001133.9:205684` was a useful example. The raw call was correctly heterozygous and had strong allele support, high QUAL, and adequate depth, but it was removed by the stringent filter because `INFO/MQ` was 35 instead of at least 40. Without understanding the filtering criteria, it would be easy to assume that the stringent result was automatically more reliable.
 
 ### What is the value of learning about a computational genomics task before using AI for it — or is there none?
 
-Learning the computational genomics task before relying on AI is valuable because AI can generate a technically reasonable pipeline without knowing whether all of its assumptions are appropriate for the actual biological experiment. The original AI pipeline was useful as a starting framework because it correctly included read preprocessing, alignment, BAM processing, variant calling, normalization, filtering, and quality assessment. However, it was designed specifically for the prompt that requested a **haploid fungal genome**. As a result, it explicitly configured bcftools for haploid genotypes, where expected genotype values would be `0` or `1` rather than diploid genotypes such as `0/0`, `0/1`, and `1/1`.
+I think learning the underlying task before relying on AI is important because AI can produce commands that are technically valid while still making assumptions that are inappropriate for a particular dataset.
 
-The AI pipeline was therefore not wrong to use haploid calling, because haploidy was explicitly requested in the original prompt. The problem would occur if I reused that workflow unchanged for a dataset that should be analyzed as diploid. In this class exercise, the four samples were evaluated using diploid genotypes and included heterozygous calls. Without understanding ploidy, genotype representation, joint calling, coverage, and filtering, it would be easy to apply a technically valid AI-generated workflow to the wrong biological situation.
+The original prompt asked for a pipeline for a **haploid fungal genome**, so the AI pipeline was designed around haploid variant calling. That was reasonable for the prompt. However, this class dataset contains diploid genotype states such as `0/0`, `0/1`, and `1/1`, including many heterozygous SNPs. Reusing the haploid settings without understanding ploidy would therefore give the wrong model for this dataset.
 
-The main value of AI is that it can accelerate pipeline development, explain commands, and provide a useful starting structure, but biological and computational knowledge is still necessary to determine whether the assumptions and thresholds are appropriate. The labs taught me how to ask questions such as whether coverage is sufficient, whether the correct depth field is being filtered, whether a stronger filter removes more false positives than true variants, and whether an apparent SNP is actually supported by the underlying reads. Without understanding these concepts, I could determine whether a command executes, but I could not determine whether the resulting VCF is biologically or statistically trustworthy. For that reason, I think AI is most useful after learning the fundamentals: it can make the analysis faster, but understanding the task is what allows the user to recognize incorrect assumptions and validate the results.
+The same issue applies to filtering. AI can suggest reasonable thresholds, but those thresholds still need to be evaluated against the characteristics of the data. In this assignment, the stringent filter gave very high precision but also removed many true SNPs. One of the sites I examined had strong evidence for a real heterozygous variant but was removed only because its mapping-quality value was below the chosen cutoff.
+
+For me, the main value of learning the task first is that it makes AI easier to evaluate. AI can save time by suggesting commands, explaining software options, or providing a starting pipeline, but I still need to understand enough about coverage, ploidy, genotype likelihoods, VCF fields, and filtering to decide whether those choices make sense for the experiment. Otherwise, I would only know that the pipeline ran successfully, not whether the biological conclusions were reliable.
