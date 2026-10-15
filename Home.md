@@ -1,89 +1,92 @@
-# Lab Notebook Wiki — Template
-
-**Instructions:** Copy each the template to your own github wiki. You are welcome to break into multiple pages if that makes it easier for you, just keep all the sections.
-
-**Every command must be copy-pasteable and complete.** Not `ran fastp on the samples`. The actual command, with the actual arguments, in a formatted code block.
-
-**Each command needs a comment.** What are you running and why? No need to be too long, but something like "Running FastQC to check the quality of the reads."
+# EPP622 Test 2 — SNP Calling Lab Notebook
 
 Your Name: Mai Abdelmotaleb
 
-Server: sphinx (UTK ISAAC cluster)
+Server: UTK ISAAC cluster
 
-Repository URL: https://github.com/mabdelmo1/EPP622-2026-SNPCalling.git
+Repository URL: [https://github.com/mabdelmo1/EPP622-2026-SNPCalling.git](https://github.com/mabdelmo1/EPP622-2026-SNPCalling.git)
 
 ## Setup
 
 Create directory and symbolically link provided files.
 
-I created a separate Test 2 working directory and subdirectories for the raw reads, reference genome, evaluation files, and analysis outputs.
+I created a separate Test 2 working directory with subdirectories for the raw reads, reference genome, evaluation files, and analysis outputs.
 
 ```bash
+# Create the Test 2 working directory and the subdirectories used throughout the analysis.
 cd /lustre/isaac24/proj/UTK0505/mabdelmo
 mkdir -p test2
 cd test2
 mkdir -p raw_data ref check analyses
 ```
 
-I created symbolic links to the provided FASTQ files so that I could use the original sequencing data without copying or modifying the instructor-provided files.
+I created symbolic links to the provided FASTQ files so that I could work with the original sequencing data without copying or modifying the instructor-provided files.
 
 ```bash
+# Link the provided paired-end FASTQ files into my project directory.
 ln -s /lustre/isaac24/proj/UTK0505/test2/reads/*.fastq.gz raw_data/
 ```
 
-I created symbolic links to the provided reference genome and its index files, which will be needed later for alignment and variant calling.
+I also linked the provided reference genome and its associated index files.
 
 ```bash
+# Link the provided sacCer3 reference genome and index files.
 ln -s /lustre/isaac24/proj/UTK0505/test2/ref/* ref/
 ```
 
-I created symbolic links to the provided SNP truth set and evaluation script, which will later be used to compare my SNP calls with the known simulated variants.
+Finally, I linked the provided SNP truth set and evaluation script so that I could compare my SNP calls with the known simulated variants later in the analysis.
 
 ```bash
+# Link the truth set and evaluation files provided for Test 2.
 ln -s /lustre/isaac24/proj/UTK0505/test2/check/* check/
 ```
-
 
 ## Step 1: Quality Control (FastQC + MultiQC)
 
 ### Commands
 
-I created a directory for the initial FastQC analysis and moved into that directory.
+I created a directory for the initial FastQC analysis and moved into it.
 
 ```bash
+# Create the directory for raw-read quality-control results.
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2
 mkdir -p analyses/01_fastqc
 cd analyses/01_fastqc
 ```
 
-I activated the `snps` Conda environment containing the bioinformatics software used for this analysis.
+I activated the `snps` Conda environment containing the bioinformatics programs used for this analysis.
 
 ```bash
+# Activate the Conda environment containing the SNP-calling software.
 conda activate snps
 ```
 
-I checked that FastQC and MultiQC were available in the active Conda environment.
+I checked that FastQC and MultiQC were available in the active environment.
 
 ```bash
+# Confirm that FastQC and MultiQC are available.
 which fastqc
 which multiqc
 ```
 
-I ran FastQC on all eight raw paired-end FASTQ files to assess read quality, adapter contamination, sequence quality, and other possible problems. I used two threads and saved the reports in the current directory.
+I ran FastQC on all eight raw paired-end FASTQ files to examine read quality, adapter contamination, sequence quality, and other possible problems.
 
 ```bash
+# Run FastQC on all raw R1 and R2 FASTQ files using two threads.
 fastqc -t 2 ../../raw_data/*.fastq.gz -o .
 ```
 
-I ran MultiQC to combine all of the individual FastQC reports into a single report so that the samples could be compared more easily.
+I then used MultiQC to combine the individual FastQC reports so that I could compare the samples in one report.
 
 ```bash
+# Combine all raw-read FastQC reports into a single MultiQC report.
 multiqc .
 ```
 
-MultiQC gives a rounded number for total reads and does not report total bases per sample. I therefore counted the exact number of reads and bases and calculated the average read length for each FASTQ file.
+MultiQC reports read counts in a rounded form and does not directly give the total number of bases for each FASTQ file. I therefore calculated the exact number of reads, total bases, and mean read length for each file.
 
 ```bash
+# Count reads and bases and calculate mean read length for every raw FASTQ file.
 for f in ../../raw_data/*.fastq.gz; do
   echo -ne "$(basename "$f")\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
@@ -92,31 +95,39 @@ done | column -t
 
 This command reports the filename, total number of reads, total number of bases, and mean read length for each FASTQ file.
 
-This gives the total reads, then the total bases, then the average read length for each file.
-
 ### Results
 
-MultiQC report path and name: /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/01_fastqc/multiqc_report.html
+MultiQC report path and name:
+
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/01_fastqc/multiqc_report.html`
 
 For each biological sample, I added the R1 and R2 values together.
 
-| Sample | Total reads | Total bases | Quality issues? |
-| --- | --- | --- | --- |
+| **Sample** | **Total reads** | **Total bases** | **Quality issues?** |
+| ---------- | --------------- | --------------- | ------------------- |
 | A | 1,609,300 | 241,395,000 | Problem free |
 | B | 321,860 | 48,279,000 | Low coverage |
 | C | 1,609,300 | 241,395,000 | Adapter and poly-G issues |
 | D | 1,609,300 | 241,395,000 | Low read quality |
 
-Sample A had a similar number of reads to Samples C and D and did not show the major quality problems intentionally included in the other samples, so I classified it as problem free.Sample B had only 321,860 total reads across R1 and R2, corresponding to 160,930 read pairs, compared with 1,609,300 total reads for Samples A, C, and D. This indicated that Sample B would have substantially lower sequencing coverage, which was later confirmed by its approximately 4× mean aligned depth. Sample C failed the FastQC adapter-content checks for both R1 and R2. This sample corresponded to the adapter/poly-G problem in the simulated dataset. Sample D failed the per-base sequence-quality checks for both R1 and R2, identifying it as the low-read-quality sample.
+Sample A had the same general read quantity as Samples C and D and did not show the major QC problems seen in the other samples, so I treated it as the problem-free sample.
+
+Sample B had only 321,860 total reads across R1 and R2, corresponding to 160,930 read pairs. Samples A, C, and D each had 1,609,300 total reads, so Sample B had about one-fifth as much sequencing data. I therefore expected it to have much lower sequencing depth later in the analysis.
+
+Sample C showed adapter contamination in the FastQC results and corresponded to the adapter/poly-G problem in the simulated dataset.
+
+Sample D showed poor per-base sequence quality in both R1 and R2. Its read count was similar to Samples A and C, so the main issue was read quality rather than sequencing quantity.
 
 ## Step 2: Read Trimming and Filtering (fastp)
 
-Because these reads are simulated, fastp does not automatically recognize that poly-G trimming is needed. I therefore used the `-g` option to force poly-G trimming.
+The raw QC results showed that Sample C had adapter/poly-G contamination. I used fastp to trim the paired-end reads. Because poly-G trimming was needed for these simulated reads, I used `-g` to force poly-G trimming. I also used `--detect_adapter_for_pe` so that fastp would detect adapter sequences using information from the paired-end reads.
 
 ### Commands
 
+I created a directory for the fastp results and activated the same Conda environment.
+
 ```bash
-# Move to the Test 2 project directory and create a directory for fastp results.
+# Move to the Test 2 project directory and create the fastp analysis directory.
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2
 mkdir -p analyses/02_fastp
 cd analyses/02_fastp
@@ -128,111 +139,116 @@ conda activate snps
 which fastp
 ```
 
-I ran fastp separately on each paired-end sample. The `-g` option forces poly-G trimming, which was necessary because the simulated reads did not trigger fastp's automatic poly-G detection.
+I ran fastp separately for each paired-end sample. The `-g` option forces poly-G trimming, while `--detect_adapter_for_pe` enables paired-end adapter detection.
 
 ```bash
-# Trim adapters and poly-G tails from Sample A.
+# Trim Sample A, including forced poly-G trimming and paired-end adapter detection.
 fastp \
   -i ../../raw_data/Sample_A_R1.fastq.gz \
   -I ../../raw_data/Sample_A_R2.fastq.gz \
   -o Sample_A_R1.trimmed.fastq.gz \
   -O Sample_A_R2.trimmed.fastq.gz \
   -g \
+  --detect_adapter_for_pe \
   -h Sample_A_fastp.html \
   -j Sample_A_fastp.json \
   -w 2
 ```
 
 ```bash
-# Trim adapters and poly-G tails from Sample B.
+# Trim Sample B, including forced poly-G trimming and paired-end adapter detection.
 fastp \
   -i ../../raw_data/Sample_B_R1.fastq.gz \
   -I ../../raw_data/Sample_B_R2.fastq.gz \
   -o Sample_B_R1.trimmed.fastq.gz \
   -O Sample_B_R2.trimmed.fastq.gz \
   -g \
+  --detect_adapter_for_pe \
   -h Sample_B_fastp.html \
   -j Sample_B_fastp.json \
   -w 2
 ```
 
 ```bash
-# Trim adapters and poly-G tails from Sample C.
+# Trim Sample C, including forced poly-G trimming and paired-end adapter detection.
 fastp \
   -i ../../raw_data/Sample_C_R1.fastq.gz \
   -I ../../raw_data/Sample_C_R2.fastq.gz \
   -o Sample_C_R1.trimmed.fastq.gz \
   -O Sample_C_R2.trimmed.fastq.gz \
   -g \
+  --detect_adapter_for_pe \
   -h Sample_C_fastp.html \
   -j Sample_C_fastp.json \
   -w 2
 ```
 
 ```bash
-# Trim adapters and poly-G tails from Sample D.
+# Trim Sample D, including forced poly-G trimming and paired-end adapter detection.
 fastp \
   -i ../../raw_data/Sample_D_R1.fastq.gz \
   -I ../../raw_data/Sample_D_R2.fastq.gz \
   -o Sample_D_R1.trimmed.fastq.gz \
   -O Sample_D_R2.trimmed.fastq.gz \
   -g \
+  --detect_adapter_for_pe \
   -h Sample_D_fastp.html \
   -j Sample_D_fastp.json \
   -w 2
 ```
 
-I checked that the trimmed FASTQ files were successfully created.
+I checked that all of the trimmed FASTQ files were created.
 
 ```bash
-# Confirm that all trimmed FASTQ files were created.
+# Confirm that the trimmed paired-end FASTQ files were created.
 ls -lh *.trimmed.fastq.gz
 ```
 
-I then ran FastQC on the trimmed reads so that I could compare read quality before and after trimming.
+I then ran FastQC again on the trimmed reads to check the results of trimming.
 
 ```bash
-# Create a directory for FastQC results from the trimmed reads.
-mkdir -p fastqc_trimmed
+# Remove the previous post-trim QC directory and create a clean one for the corrected run.
+rm -rf fastqc_trimmed
+mkdir fastqc_trimmed
 
-# Run FastQC on all trimmed FASTQ files.
+# Run FastQC on all corrected trimmed FASTQ files.
 fastqc -t 2 *.trimmed.fastq.gz -o fastqc_trimmed
 ```
 
-I combined the trimmed-read FastQC reports using MultiQC.
+I combined the post-trimming FastQC reports with MultiQC and gave the report a specific name so that it was easy to distinguish from the raw-read report.
 
 ```bash
-# Move into the trimmed-read FastQC directory.
+# Move into the post-trimming FastQC directory.
 cd fastqc_trimmed
 
-# Combine the FastQC results into one MultiQC report.
-multiqc .
+# Combine the eight trimmed-read FastQC reports into one MultiQC report.
+multiqc -f -n posttrim_multiqc.html .
 ```
 
-I calculated the exact read count, total number of bases, and mean read length for each trimmed FASTQ file.
+I then calculated the exact read count, total number of bases, and mean read length for each corrected trimmed FASTQ file.
 
 ```bash
-# Count reads and bases and calculate mean read length for each trimmed FASTQ file.
+# Count reads and bases and calculate mean read length after trimming.
 for f in ../*.trimmed.fastq.gz; do
   echo -ne "$(basename "$f")\t"
   zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
 done | column -t
 ```
 
-The output was:
+The corrected output was:
 
 ```text
 Sample_A_R1.trimmed.fastq.gz  804650  120685966  150.0
 Sample_A_R2.trimmed.fastq.gz  804650  120685945  150.0
 Sample_B_R1.trimmed.fastq.gz  160930   24138101  150.0
 Sample_B_R2.trimmed.fastq.gz  160930   24138092  150.0
-Sample_C_R1.trimmed.fastq.gz  804650  115769612  143.9
-Sample_C_R2.trimmed.fastq.gz  804650  115669664  143.8
+Sample_C_R1.trimmed.fastq.gz  788629   99262858  125.9
+Sample_C_R2.trimmed.fastq.gz  788629   99240549  125.8
 Sample_D_R1.trimmed.fastq.gz  804650  120667096  150.0
 Sample_D_R2.trimmed.fastq.gz  804650  120667024  150.0
 ```
 
-I calculated the size of the reference genome from the FASTA index so that I could estimate sequencing coverage.
+I calculated the reference genome size using the FASTA index so that I could estimate theoretical sequencing coverage after trimming.
 
 ```bash
 # Calculate the total reference genome size from the FASTA index.
@@ -246,43 +262,210 @@ The reference genome size was:
 12071326
 ```
 
-Therefore, the reference genome size was **12,071,326 bp**.
+Therefore, the reference genome size used for the coverage calculations was **12,071,326 bp**.
 
-I calculated approximate sequencing coverage after trimming using:
+I calculated approximate theoretical sequencing coverage using:
 
 `coverage = total trimmed bases / reference genome size`
 
 ### Results
 
-MultiQC report path and name:
+Post-trimming MultiQC report path and name:
 
-`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/02_fastp/fastqc_trimmed/multiqc_report_1.html`
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/02_fastp/fastqc_trimmed/posttrim_multiqc.html`
 
-For each biological sample, I added the R1 and R2 read counts and base counts together.
+For each biological sample, I combined the R1 and R2 read counts and base counts.
 
-| Sample | Reads before | Reads after | Mean length before | Mean length after | Coverage after trimming |
-| --- | ---: | ---: | ---: | ---: | ---: |
+| **Sample** | **Reads before** | **Reads after** | **Mean length before** | **Mean length after** | **Coverage after trimming** |
+| ---------- | ---------------- | --------------- | ---------------------- | --------------------- | --------------------------- |
 | A | 1,609,300 | 1,609,300 | 150.0 | 150.0 | 20.00× |
 | B | 321,860 | 321,860 | 150.0 | 150.0 | 4.00× |
-| C | 1,609,300 | 1,609,300 | 150.0 | 143.8 | 19.17× |
+| C | 1,609,300 | 1,577,258 | 150.0 | 125.9 | 16.44× |
 | D | 1,609,300 | 1,609,300 | 150.0 | 150.0 | 19.99× |
 
-Sample A changed very little after trimming and retained approximately 20.00× theoretical sequencing coverage, which is consistent with it being the problem-free sample.
+Sample A changed very little after trimming. All 1,609,300 reads were retained and its theoretical sequencing coverage remained approximately 20.00×.
 
-Sample B also changed very little after trimming, but its theoretical sequencing coverage was only approximately 4.00×. This confirms that its main limitation was insufficient read quantity rather than adapter contamination or trimming-related sequence loss.
+Sample B also changed very little during trimming. All 321,860 reads were retained, but its theoretical coverage was only about 4.00× because it started with far fewer reads than the other samples. This supports low sequencing quantity as the main problem for Sample B.
 
-Sample C showed the largest effect of trimming. The number of reads remained unchanged, but the mean read length decreased from 150 bp to approximately 143.8 bp. Its theoretical coverage after trimming was approximately 19.17×. This is consistent with removal of adapter/poly-G sequence and other trimmed terminal bases.
+Sample C was affected much more strongly by trimming. fastp detected Illumina TruSeq adapter sequences in both R1 and R2. In total, 620,802 reads had adapter sequence trimmed, and 32,042 reads were removed as adapter dimers. After trimming, Sample C had 1,577,258 reads instead of 1,609,300, and its mean read length decreased from 150 bp to approximately 125.9 bp. Its theoretical coverage also decreased to approximately 16.44×. These results show that Sample C contained substantial adapter contamination and that paired-end adapter detection removed a large amount of non-biological sequence.
 
-Sample D retained almost all of its sequence and approximately 19.99× theoretical sequencing coverage. Therefore, its main problem was not insufficient sequence quantity, but poor base quality.
+Sample D retained essentially all of its sequence, with 1,609,300 reads after trimming and approximately 19.99× theoretical coverage. fastp did not remove reads for low quality, so the poor-quality bases identified during the initial FastQC step were largely still present for alignment. This means trimming did not correct Sample D's main problem, which was low base quality rather than adapter contamination or low read count.
 
-## Step 3: Alignment (bwa-mem2 + samtools)
+## Step 2: Read Trimming and Filtering (fastp)
 
-After trimming, I aligned each pair of reads to the `sacCer3` reference genome using BWA-MEM2. I piped the alignments directly into `samtools sort` to produce coordinate-sorted BAM files and then indexed each BAM file for downstream analysis.
+The raw FastQC results showed that Sample C had adapter contamination and was the sample with the adapter/poly-G problem. I used `fastp` to clean the paired-end reads before alignment. I kept `-g` to force poly-G trimming and added `--detect_adapter_for_pe` so that fastp would detect paired-end adapter sequence directly.
 
 ### Commands
 
 ```bash
-# Move to the Test 2 project directory and create a directory for alignment results.
+# Move to the Test 2 project directory and create the fastp output directory.
+cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2
+mkdir -p analyses/02_fastp
+cd analyses/02_fastp
+
+# Activate the Conda environment containing fastp, FastQC, and MultiQC.
+conda activate snps
+
+# Confirm that fastp is available.
+which fastp
+```
+
+I ran fastp separately for each sample.
+
+```bash
+# Trim Sample A.
+fastp \
+  -i ../../raw_data/Sample_A_R1.fastq.gz \
+  -I ../../raw_data/Sample_A_R2.fastq.gz \
+  -o Sample_A_R1.trimmed.fastq.gz \
+  -O Sample_A_R2.trimmed.fastq.gz \
+  -g \
+  --detect_adapter_for_pe \
+  -h Sample_A_fastp.html \
+  -j Sample_A_fastp.json \
+  -w 2
+```
+
+```bash
+# Trim Sample B.
+fastp \
+  -i ../../raw_data/Sample_B_R1.fastq.gz \
+  -I ../../raw_data/Sample_B_R2.fastq.gz \
+  -o Sample_B_R1.trimmed.fastq.gz \
+  -O Sample_B_R2.trimmed.fastq.gz \
+  -g \
+  --detect_adapter_for_pe \
+  -h Sample_B_fastp.html \
+  -j Sample_B_fastp.json \
+  -w 2
+```
+
+```bash
+# Trim Sample C.
+fastp \
+  -i ../../raw_data/Sample_C_R1.fastq.gz \
+  -I ../../raw_data/Sample_C_R2.fastq.gz \
+  -o Sample_C_R1.trimmed.fastq.gz \
+  -O Sample_C_R2.trimmed.fastq.gz \
+  -g \
+  --detect_adapter_for_pe \
+  -h Sample_C_fastp.html \
+  -j Sample_C_fastp.json \
+  -w 2
+```
+
+```bash
+# Trim Sample D.
+fastp \
+  -i ../../raw_data/Sample_D_R1.fastq.gz \
+  -I ../../raw_data/Sample_D_R2.fastq.gz \
+  -o Sample_D_R1.trimmed.fastq.gz \
+  -O Sample_D_R2.trimmed.fastq.gz \
+  -g \
+  --detect_adapter_for_pe \
+  -h Sample_D_fastp.html \
+  -j Sample_D_fastp.json \
+  -w 2
+```
+
+I checked that the trimmed FASTQ files were created.
+
+```bash
+# Confirm that all trimmed FASTQ files are present.
+ls -lh *.trimmed.fastq.gz
+```
+
+I then ran FastQC again on the trimmed reads.
+
+```bash
+# Create a clean directory for post-trimming FastQC results.
+rm -rf fastqc_trimmed
+mkdir fastqc_trimmed
+
+# Run FastQC on all trimmed reads.
+fastqc -t 2 *.trimmed.fastq.gz -o fastqc_trimmed
+```
+
+I combined the post-trimming FastQC reports with MultiQC.
+
+```bash
+# Move into the post-trimming FastQC directory.
+cd fastqc_trimmed
+
+# Combine the eight FastQC reports into one MultiQC report.
+multiqc -f -n posttrim_multiqc.html .
+```
+
+I also counted the reads and bases again after trimming and calculated the mean read length for each file.
+
+```bash
+# Count reads and bases and calculate mean read length after trimming.
+for f in ../*.trimmed.fastq.gz; do
+  echo -ne "$(basename "$f")\t"
+  zcat "$f" | awk 'NR%4==2{r++; b+=length($0)} END{printf "%d\t%d\t%.1f\n", r, b, b/r}'
+done | column -t
+```
+
+The output was:
+
+```text
+Sample_A_R1.trimmed.fastq.gz  804650  120685966  150.0
+Sample_A_R2.trimmed.fastq.gz  804650  120685945  150.0
+Sample_B_R1.trimmed.fastq.gz  160930   24138101  150.0
+Sample_B_R2.trimmed.fastq.gz  160930   24138092  150.0
+Sample_C_R1.trimmed.fastq.gz  788629   99262858  125.9
+Sample_C_R2.trimmed.fastq.gz  788629   99240549  125.8
+Sample_D_R1.trimmed.fastq.gz  804650  120667096  150.0
+Sample_D_R2.trimmed.fastq.gz  804650  120667024  150.0
+```
+
+To estimate theoretical sequencing coverage after trimming, I first calculated the size of the reference genome from the FASTA index.
+
+```bash
+# Calculate the total reference genome size.
+awk '{sum += $2} END {print sum}' \
+  /lustre/isaac24/proj/UTK0505/mabdelmo/test2/ref/sacCer3.fa.fai
+```
+
+The reference genome size was:
+
+```text
+12071326
+```
+
+I used:
+
+`coverage = total trimmed bases / reference genome size`
+
+### Results
+
+Post-trimming MultiQC report:
+
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/02_fastp/fastqc_trimmed/posttrim_multiqc.html`
+
+| **Sample** | **Reads before** | **Reads after** | **Mean length before** | **Mean length after** | **Coverage after trimming** |
+| ---------- | ---------------- | --------------- | ---------------------- | --------------------- | --------------------------- |
+| A | 1,609,300 | 1,609,300 | 150.0 | 150.0 | 20.00× |
+| B | 321,860 | 321,860 | 150.0 | 150.0 | 4.00× |
+| C | 1,609,300 | 1,577,258 | 150.0 | 125.9 | 16.44× |
+| D | 1,609,300 | 1,609,300 | 150.0 | 150.0 | 19.99× |
+
+Sample A changed very little after trimming. The read count stayed the same and the estimated coverage remained about 20×.
+
+Sample B also changed very little during trimming. It kept all of its reads, but because it started with far fewer reads than the other samples, its estimated coverage remained only about 4×.
+
+Sample C was the sample most affected by trimming. fastp detected Illumina TruSeq adapters in both R1 and R2. A total of 620,802 reads had adapter sequence trimmed, and 32,042 reads were removed as adapter dimers. After trimming, the total read count decreased to 1,577,258 and the mean read length dropped to about 125.9 bp. The estimated coverage also decreased to about 16.44×. This was consistent with the adapter contamination seen in the raw QC.
+
+Sample D kept essentially all of its reads and remained close to 20× theoretical coverage. fastp did not remove reads because of low quality, so the main issue identified for Sample D was still present after trimming. In other words, trimming did not really solve the poor base-quality problem for this sample.
+
+## Step 3: Alignment (bwa-mem2 + samtools)
+
+After trimming, I aligned each sample to the `sacCer3` reference genome using BWA-MEM2. The alignments were piped directly into `samtools sort` so that the output BAM files were already coordinate sorted. I then indexed the BAM files and calculated several alignment statistics.
+
+### Commands
+
+```bash
+# Move to the Test 2 project directory and create the alignment output directory.
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2
 mkdir -p analyses/03_alignment
 cd analyses/03_alignment
@@ -295,10 +478,10 @@ which bwa-mem2
 which samtools
 ```
 
-I aligned Sample A to the reference genome. I included a read group containing the sample ID, sample name, and sequencing platform so that downstream programs could correctly identify the sample.
+I aligned Sample A to the reference genome. I included a read group with the sample ID, sample name, and sequencing platform so that the sample would be identified correctly during variant calling.
 
 ```bash
-# Align the trimmed paired-end reads from Sample A and create a coordinate-sorted BAM file.
+# Align Sample A and create a coordinate-sorted BAM file.
 bwa-mem2 mem \
   -t 2 \
   -R '@RG\tID:Sample_A\tSM:Sample_A\tPL:ILLUMINA' \
@@ -307,14 +490,14 @@ bwa-mem2 mem \
   ../02_fastp/Sample_A_R2.trimmed.fastq.gz \
 | samtools sort -@ 2 -o Sample_A.sorted.bam
 
-# Index the Sample A BAM file for random-access queries.
+# Index the Sample A BAM file.
 samtools index Sample_A.sorted.bam
 ```
 
-I repeated the same alignment and indexing procedure for Sample B.
+I repeated the same alignment procedure for Sample B.
 
 ```bash
-# Align the trimmed paired-end reads from Sample B and create a coordinate-sorted BAM file.
+# Align Sample B and create a coordinate-sorted BAM file.
 bwa-mem2 mem \
   -t 2 \
   -R '@RG\tID:Sample_B\tSM:Sample_B\tPL:ILLUMINA' \
@@ -330,7 +513,7 @@ samtools index Sample_B.sorted.bam
 I repeated the same procedure for Sample C.
 
 ```bash
-# Align the trimmed paired-end reads from Sample C and create a coordinate-sorted BAM file.
+# Align Sample C and create a coordinate-sorted BAM file.
 bwa-mem2 mem \
   -t 2 \
   -R '@RG\tID:Sample_C\tSM:Sample_C\tPL:ILLUMINA' \
@@ -346,7 +529,7 @@ samtools index Sample_C.sorted.bam
 I repeated the same procedure for Sample D.
 
 ```bash
-# Align the trimmed paired-end reads from Sample D and create a coordinate-sorted BAM file.
+# Align Sample D and create a coordinate-sorted BAM file.
 bwa-mem2 mem \
   -t 2 \
   -R '@RG\tID:Sample_D\tSM:Sample_D\tPL:ILLUMINA' \
@@ -359,50 +542,46 @@ bwa-mem2 mem \
 samtools index Sample_D.sorted.bam
 ```
 
-I checked that all BAM and BAM index files had been created successfully.
+I checked that the BAM files and their index files were created.
 
 ```bash
-# Confirm that the sorted BAM files and their index files were created.
+# Confirm that all BAM and BAM index files are present.
 ls -lh *.bam *.bai
 ```
 
-I used `samtools flagstat` to summarize the mapping performance for each sample, including the percentage of mapped and properly paired reads.
+I used `samtools flagstat` to summarize mapping and pairing for each sample.
 
 ```bash
-# Generate alignment summary statistics for Sample A.
+# Generate flagstat reports for all four samples.
 samtools flagstat Sample_A.sorted.bam > Sample_A.flagstat.txt
-
-# Generate alignment summary statistics for Sample B.
 samtools flagstat Sample_B.sorted.bam > Sample_B.flagstat.txt
-
-# Generate alignment summary statistics for Sample C.
 samtools flagstat Sample_C.sorted.bam > Sample_C.flagstat.txt
-
-# Generate alignment summary statistics for Sample D.
 samtools flagstat Sample_D.sorted.bam > Sample_D.flagstat.txt
 ```
 
-I also generated more detailed alignment statistics using `samtools stats`.
+I also generated `samtools stats` reports for each BAM file.
 
 ```bash
-# Generate detailed alignment statistics for all four samples.
+# Generate detailed samtools statistics for all four samples.
 samtools stats Sample_A.sorted.bam > Sample_A.stats.txt
 samtools stats Sample_B.sorted.bam > Sample_B.stats.txt
 samtools stats Sample_C.sorted.bam > Sample_C.stats.txt
 samtools stats Sample_D.sorted.bam > Sample_D.stats.txt
 ```
 
-I combined the samtools reports using MultiQC so that the alignment statistics could be compared across samples.
+I generated `samtools coverage` reports as an additional summary of chromosome-level coverage and mean depth.
 
 ```bash
-# Combine alignment QC results into one MultiQC report.
-multiqc .
+# Generate coverage reports for each sample.
+for s in A B C D; do
+  samtools coverage Sample_${s}.sorted.bam > Sample_${s}.coverage.txt
+done
 ```
 
-I calculated mean sequencing depth across the reference genome for each sample using `samtools depth -a`.
+I calculated the mean aligned depth across the complete reference genome using `samtools depth -a`.
 
 ```bash
-# Calculate mean aligned sequencing depth across the reference for each sample.
+# Calculate mean aligned depth across the reference for each sample.
 for s in A B C D; do
   echo -n "Sample_${s} "
   samtools depth -a Sample_${s}.sorted.bam \
@@ -410,7 +589,16 @@ for s in A B C D; do
 done
 ```
 
-I also extracted the mapped and properly paired percentages from each flagstat report.
+The output was:
+
+```text
+Sample_A 20.00
+Sample_B 4.00
+Sample_C 16.44
+Sample_D 19.13
+```
+
+I extracted the mapped and properly paired percentages from the flagstat reports.
 
 ```bash
 # Display mapped and properly paired percentages for each sample.
@@ -421,64 +609,83 @@ for s in A B C D; do
 done
 ```
 
+The relevant output was:
+
+```text
+===== Sample_A =====
+1609300 + 0 mapped (100.00% : N/A)
+1609300 + 0 properly paired (100.00% : N/A)
+
+===== Sample_B =====
+321860 + 0 mapped (100.00% : N/A)
+321860 + 0 properly paired (100.00% : N/A)
+
+===== Sample_C =====
+1577258 + 0 mapped (100.00% : N/A)
+1577256 + 0 properly paired (100.00% : N/A)
+
+===== Sample_D =====
+1609301 + 0 mapped (100.00% : N/A)
+1609296 + 0 properly paired (100.00% : N/A)
+```
+
+Finally, I combined the `samtools stats`, `flagstat`, and `coverage` reports using MultiQC.
+
+```bash
+# Build the alignment MultiQC report using samtools stats, flagstat, and coverage outputs.
+multiqc -f -n alignment_multiqc.html .
+```
+
 ### Results
 
-MultiQC report path and name:
+Alignment MultiQC report path and name:
 
-`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/03_alignment/multiqc_report.html`
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/03_alignment/alignment_multiqc.html`
 
-| Sample | % mapped | % properly paired | Mean aligned depth |
-| --- | ---: | ---: | ---: |
+| **Sample** | **% mapped** | **% properly paired** | **Mean aligned depth** |
+| ---------- | ------------ | --------------------- | ---------------------- |
 | A | 100.00% | 100.00% | 20.00× |
 | B | 100.00% | 100.00% | 4.00× |
-| C | 98.01% | 98.01% | 16.46× |
+| C | 100.00% | 100.00% | 16.44× |
 | D | 100.00% | 100.00% | 19.13× |
 
-Sample A had 100% mapping and properly paired reads with approximately 20.00× mean aligned depth. This is consistent with Sample A being the problem-free sample.
+Sample A had 100% mapped and properly paired reads and an average depth of approximately 20×. This was the expected result for the problem-free sample.
 
-Sample B also had 100% mapped and properly paired reads, but its mean depth was only approximately 4.00×. This confirms that Sample B's main problem was low sequencing coverage rather than poor alignment. The reads that were present mapped successfully, but there were far fewer reads available to provide evidence for SNP genotypes.
+Sample B also had 100% mapping, but its mean aligned depth was only 4×. This shows that its main problem was not alignment. The reads that were present mapped successfully, but there were simply far fewer reads available.
 
-Sample C had the lowest mapping percentage at 98.01% and a mean aligned depth of 16.46×. Its theoretical sequence coverage after trimming was approximately 19.17×, so not all trimmed sequence contributed to usable aligned depth. This is consistent with Sample C having the adapter/poly-G problem identified during initial quality control and with sequence being removed during trimming.
+Sample C had essentially complete mapping after the corrected adapter-trimming step. Its mean aligned depth was 16.44×, which was lower than Sample A because a substantial amount of adapter-contaminated sequence had been removed during fastp trimming. The remaining reads aligned well to the reference.
 
-Sample D had 100% mapping and approximately 19.13× mean aligned depth despite its low read-quality problem. This demonstrates that poor base quality does not necessarily prevent a read from being assigned to the correct genomic location. However, unreliable individual base calls can still affect downstream SNP calling even when overall mapping and coverage are high.
+Sample D also mapped well, with approximately 100% mapped and properly paired reads and a mean aligned depth of 19.13×. The high mapping rate does not mean that the base-quality problem disappeared. The reads could still be placed correctly on the reference even though many individual base calls had low quality.
 
-An important distinction from these results is that **mapping percentage and sequencing depth are different measurements**. Sample B illustrates this clearly: essentially all of its reads mapped successfully, but because it started with approximately one-fifth as many reads as Samples A, C, and D, its mean coverage remained only about 4×.
+These results show why mapping percentage and sequencing depth need to be considered separately. Sample B had 100% mapping but only about 4× depth, while Sample D had high mapping and nearly 20× depth but still had poor base quality. Both situations can affect SNP calling, but for different reasons.
 
 ## Step 4: Variant Calling (bcftools mpileup + call)
 
-After alignment, I used `bcftools mpileup` and `bcftools call` to identify SNPs jointly across Samples A, B, C, and D.
+After alignment, I used `bcftools mpileup` and `bcftools call` to identify SNPs jointly across all four samples. The BAM files were analyzed together so that the same variant sites could be compared across Samples A–D.
 
 ### Commands
 
 ```bash
-# Move to the analyses directory and create a directory for variant calling.
-cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses
-mkdir -p 04_bcftools
-cd 04_bcftools
+# Move to the bcftools analysis directory.
+cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools
 
 # Activate the Conda environment containing bcftools.
 conda activate snps
-
-# Confirm that bcftools is available.
-which bcftools
 ```
 
-I created a text file containing the paths to the four sorted BAM files so that bcftools could call variants across all samples together.
+I created a text file listing the four BAM files that would be used for joint variant calling.
 
 ```bash
-# Create a list containing all four BAM files for joint variant calling.
+# Create a list of the four BAM files for joint variant calling.
 ls ../03_alignment/*.bam > bam_list.txt
-
-# Confirm that all four BAM files were included.
-cat bam_list.txt
 ```
 
-I used `bcftools mpileup` to examine the aligned reads at each genomic position and calculate genotype likelihoods. I excluded reads with mapping quality below 5 using `-q 5`. I also requested allele depth, forward- and reverse-strand allele depth, total depth, and strand-bias annotations.
+I then ran `bcftools mpileup` using the `sacCer3` reference genome. I used a minimum mapping quality of 5 with `-q 5` and requested several depth and strand-related annotations that would be useful later when examining individual SNP calls.
 
-The mpileup output was piped directly into `bcftools call`, which used the multiallelic caller (`-m`) and reported variant sites only (`-v`). The output was compressed as a VCF file.
+The uncompressed BCF output from `mpileup` was piped directly into `bcftools call`.
 
 ```bash
-# Jointly call variants across Samples A-D.
+# Generate genotype likelihoods from the aligned reads and call variants jointly across all four samples.
 bcftools mpileup \
   -Ou \
   -q 5 \
@@ -492,40 +699,50 @@ bcftools call \
   -o test2.raw.vcf.gz
 ```
 
-Because no explicit ploidy file was provided, bcftools assumed diploid genotypes for the samples. This was appropriate for the truth-set evaluation used in this exercise, which includes diploid genotypes such as `0/0`, `0/1`, and `1/1`.
+Because no explicit ploidy option was provided, bcftools treated the samples as diploid. This matched the truth set used for this exercise, which contains genotypes such as `0/0`, `0/1`, and `1/1`.
 
-I indexed the compressed raw VCF so that genomic regions could be accessed efficiently by downstream tools such as bcftools and JBrowse2.
+I indexed the raw VCF so that it could be queried by genomic position.
 
 ```bash
-# Index the raw compressed VCF for random-access queries and visualization.
-bcftools index test2.raw.vcf.gz
+# Index the raw VCF file.
+bcftools index -f test2.raw.vcf.gz
 ```
 
-I generated summary statistics for the raw variant calls.
+I also generated summary statistics for the raw variant calls.
 
 ```bash
-# Generate bcftools summary statistics for the raw VCF.
+# Generate summary statistics for the raw VCF.
 bcftools stats test2.raw.vcf.gz > test2.raw.stats.txt
+```
+
+I checked the main summary fields from the stats report.
+
+```bash
+# Display the main summary statistics from the raw VCF.
+grep '^SN' test2.raw.stats.txt
 ```
 
 ### Results
 
-bcftools statistics report path and name:
+Raw VCF:
+
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools/test2.raw.vcf.gz`
+
+Raw statistics report:
 
 `/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools/test2.raw.stats.txt`
 
-The raw VCF contained:
+The raw joint call contained:
 
-- **4 samples**
-- **4,920 variant records**
-- **4,920 SNPs**
-- **0 indels**
-- **0 MNPs**
-- **0 other variant types**
+| **Metric** | **Value** |
+| ---------- | --------- |
+| Number of samples | 4 |
+| Number of records | 4,920 |
+| Number of SNPs | 4,920 |
+| Number of indels | 0 |
+| Number of multiallelic sites | 0 |
 
-All of the reported raw variants were therefore SNPs.
-
-This was a joint variant call, meaning that evidence from all four samples was considered at each genomic position. A site can therefore be present in the VCF because one or more samples support a SNP even if another sample is called homozygous reference at the same position.
+All 4,920 raw variant records were SNPs. No indels or multiallelic sites were reported.
 
 The main annotations requested from `bcftools mpileup` were:
 
@@ -535,28 +752,28 @@ The main annotations requested from `bcftools mpileup` were:
 - `DP` — read depth
 - `SP` — strand-bias statistic
 
-These fields were useful later when investigating false-positive and false-negative calls.
+These fields were useful later when looking more closely at false-positive and false-negative SNP calls.
 
-An important distinction is that `INFO/DP` describes depth at the variant site across the joint call, while `FORMAT/DP` describes the depth for an individual sample. This difference became important when examining individual SNP errors later in the analysis.
+One detail that became important later was the difference between site-level and sample-level depth. `INFO/DP` describes depth at the variant site across the joint call, while `FORMAT/DP` describes the depth for an individual sample. This matters because a site can have reasonable total depth across all four samples even when one sample has very little evidence for its own genotype.
 
 ## Step 5: Filtering (bcftools filter)
 
-I applied two different hard-filtering strategies to the raw SNP calls so that I could compare how a gentle filter and a more stringent filter affected false positives, false negatives, precision, and recall.
+I applied two hard-filtering strategies to the raw SNP calls so that I could compare a relatively gentle filter with a more stringent one.
 
-The gentle filter excluded variants with either:
+The gentle filter removed variants with either:
 
 - `QUAL < 20`
 - `INFO/DP < 5`
 
-The stringent filter excluded variants with any of the following:
+The stringent filter removed variants with any of the following:
 
 - `QUAL < 30`
 - `INFO/DP < 10`
 - `INFO/MQ < 40`
 
-Here, `QUAL` represents confidence in the variant call, `INFO/DP` is the total site-level depth across the joint call, and `INFO/MQ` is the site-level mapping-quality annotation.
+Here, `QUAL` represents confidence in the variant call, `INFO/DP` is the total site-level depth across the joint call, and `INFO/MQ` is the mapping-quality annotation for the site.
 
-The `-e` option in `bcftools filter` means **exclude** records that satisfy the expression. Because the conditions are connected with `||`, a variant is removed if **any one** of the listed conditions is true.
+Because I used the `-e` option, variants were excluded when they matched the filter expression. The `||` operator means that a site was removed if any one of the listed conditions was true.
 
 ### Commands
 
@@ -571,7 +788,7 @@ conda activate snps
 I first applied the gentle filter.
 
 ```bash
-# Apply gentle filtering by excluding variants with low QUAL or low total site depth.
+# Remove variants with low QUAL or low site-level depth.
 bcftools filter \
   -e 'QUAL<20 || INFO/DP<5' \
   -Oz \
@@ -582,15 +799,14 @@ bcftools filter \
 I indexed the gentle-filtered VCF.
 
 ```bash
-# Index the gentle-filtered VCF for random-access queries.
-bcftools index test2.gentle.vcf.gz
+# Index the gentle-filtered VCF.
+bcftools index -f test2.gentle.vcf.gz
 ```
 
 I then applied the more stringent filter.
 
 ```bash
-# Apply stringent filtering by excluding variants with low QUAL,
-# low total site depth, or low site-level mapping quality.
+# Remove variants with low QUAL, low site-level depth, or low mapping quality.
 bcftools filter \
   -e 'QUAL<30 || INFO/DP<10 || INFO/MQ<40' \
   -Oz \
@@ -602,17 +818,27 @@ I indexed the stringent-filtered VCF.
 
 ```bash
 # Index the stringent-filtered VCF.
-bcftools index test2.stringent.vcf.gz
+bcftools index -f test2.stringent.vcf.gz
 ```
 
 I generated summary statistics for both filtered VCF files.
 
 ```bash
-# Generate summary statistics for the gentle-filtered VCF.
+# Generate statistics for the gentle-filtered VCF.
 bcftools stats test2.gentle.vcf.gz > test2.gentle.stats.txt
 
-# Generate summary statistics for the stringent-filtered VCF.
+# Generate statistics for the stringent-filtered VCF.
 bcftools stats test2.stringent.vcf.gz > test2.stringent.stats.txt
+```
+
+I checked the main summary fields from both reports.
+
+```bash
+# Display the main statistics for the gentle-filtered VCF.
+grep '^SN' test2.gentle.stats.txt
+
+# Display the main statistics for the stringent-filtered VCF.
+grep '^SN' test2.stringent.stats.txt
 ```
 
 ### Results
@@ -625,43 +851,41 @@ Stringent-filter statistics report:
 
 `/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools/test2.stringent.stats.txt`
 
-| VCF | Number of SNPs |
-| --- | ---: |
-| Raw | 4,920 |
-| Gentle | 4,869 |
-| Stringent | 4,774 |
+| **VCF** | **SNP records** | **Indels** | **Multiallelic sites** |
+| ------- | --------------- | ---------- | ---------------------- |
+| Raw | 4,920 | 0 | 0 |
+| Gentle | 4,869 | 0 | 0 |
+| Stringent | 4,774 | 0 | 0 |
 
-The gentle filter removed **51 SNPs** from the raw call set:
+The gentle filter reduced the number of SNP records from 4,920 to 4,869, so 51 raw SNP records did not meet the gentle thresholds.
 
-`4,920 - 4,869 = 51`
+The stringent filter reduced the number further to 4,774 SNP records, removing 146 records relative to the raw VCF.
 
-The stringent filter removed **146 SNPs** from the raw call set:
+At this stage, I could only see that the more stringent filter removed more sites. Whether those removed sites were mostly false positives or true SNPs could not be determined from the record counts alone, so I evaluated all three VCFs against the provided truth set in the next step.
 
-`4,920 - 4,774 = 146`
+## Step 6: Evaluate SNP Calls Against the Truth Set
 
-As expected, the stringent filter removed more variants because it required higher variant quality, greater site depth, and adequate mapping quality.
+I evaluated the raw, gentle-filtered, and stringent-filtered SNP calls against the provided truth set using the supplied `evaluate_snps_v4.py` script.
 
-However, the number of variants removed alone does not indicate whether filtering improved accuracy. Some removed records may be false positives, while others may be true SNPs. I therefore evaluated the raw, gentle, and stringent call sets against the provided truth set in the next step.
-
-An important point is that these filters use **site-level** annotations. For example, `INFO/DP` represents the total depth at the variant site across the joint call, rather than the read depth of a single sample. Therefore, a site can pass the depth filter even if one individual sample has very low `FORMAT/DP`.
-## Step 6: Evaluation Against the Truth Set
-
-I evaluated the raw, gently filtered, and stringently filtered SNP calls against the provided truth set using the instructor-provided `evaluate_snps_v4.py` script. This allowed me to determine how many SNPs were correctly identified, incorrectly called, or missed for each sample.
+The truth set contained 5,000 SNPs per sample, including 2,954 heterozygous SNPs and 2,046 homozygous-alt SNPs.
 
 ### Commands
 
 ```bash
-# Move to the bcftools analysis directory.
+# Move to the bcftools directory, where the VCF files are located.
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/04_bcftools
 
-# Create a directory for truth-set evaluation outputs.
+# Activate the Conda environment.
+conda activate snps
+
+# Create the evaluation output directory if it does not already exist.
 mkdir -p ../05_evaluation
 ```
 
 I first evaluated the raw SNP calls.
 
 ```bash
-# Compare the raw SNP calls with the known truth set for all four samples.
+# Compare the raw SNP calls with the provided truth set for all four samples.
 python3 ../../check/evaluate_snps_v4.py \
   --truth ../../check/truth_snps.vcf \
   --calls test2.raw.vcf.gz \
@@ -670,7 +894,7 @@ python3 ../../check/evaluate_snps_v4.py \
   --outdir ../05_evaluation
 ```
 
-I then evaluated the gently filtered SNP calls.
+I then evaluated the gentle-filtered SNP calls.
 
 ```bash
 # Compare the gentle-filtered SNP calls with the truth set.
@@ -682,11 +906,11 @@ python3 ../../check/evaluate_snps_v4.py \
   --outdir ../05_evaluation
 ```
 
-Finally, I evaluated the stringently filtered SNP calls.
+Finally, I evaluated the stringent-filtered SNP calls.
 
 ```bash
 # Compare the stringent-filtered SNP calls with the truth set.
-# I used the tag "strict" for these output files.
+# I used the tag "strict" for the output files.
 python3 ../../check/evaluate_snps_v4.py \
   --truth ../../check/truth_snps.vcf \
   --calls test2.stringent.vcf.gz \
@@ -695,7 +919,13 @@ python3 ../../check/evaluate_snps_v4.py \
   --outdir ../05_evaluation
 ```
 
-The stringent-filtered VCF was evaluated using the tag `strict`, so the corresponding evaluation files contain `strict` in their filenames.
+The stringent-filtered VCF was evaluated with the tag `strict`, so the corresponding output files contain `strict` in their filenames.
+
+The evaluator produced a summary file along with separate false-positive, false-negative, and genotype-confusion tables for each sample and filtering level.
+
+Summary file:
+
+`/lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses/05_evaluation/summary_all_runs.tsv`
 
 ### Evaluation metrics
 
@@ -703,26 +933,30 @@ The evaluator reports several statistics:
 
 - **True positive (TP):** a SNP that is present in the truth set and was correctly detected.
 - **False positive (FP):** a SNP that was called but is not present in the truth set.
-- **False negative (FN):** a true SNP that was missed or incorrectly genotyped.
-- **Precision:** the fraction of called SNPs that are correct. High precision means few false positives.
-- **Recall:** the fraction of true SNPs that were successfully detected. High recall means few false negatives.
-- **F1 score:** a combined measure that balances precision and recall.
-
-```
+- **False negative (FN):** a true SNP that was missed.
+- **Precision:** the fraction of called SNPs that are correct. Higher precision means fewer false positives.
+- **Recall:** the fraction of true SNPs that were successfully detected. Higher recall means fewer false negatives.
+- **F1 score:** a combined measure of precision and recall.
+- **Recall (het):** recall calculated specifically for heterozygous SNPs.
+- **Recall (hom):** recall calculated specifically for homozygous-alt SNPs.
+- **Genotype concordance:** the fraction of detected truth SNPs that were assigned the correct genotype.
+- **Reference dropout:** a true heterozygous SNP was detected but called as `1/1`.
+- **Allelic dropout:** a true heterozygous SNP was not detected.
 
 ## Directory structure
 
-From the analyses folder that holds all of my analysis, I used:
+From the main analyses directory, I used `tree` to record the final organization of the analysis files.
 
 ```bash
-# Move to the main analyses directory...
+# Move to the main analyses directory and print the final directory structure.
 cd /lustre/isaac24/proj/UTK0505/mabdelmo/test2/analyses
 tree .
 ```
 
-The complete directory structure was:
+The final directory structure was:
 
 ```text
+.
 ├── 01_fastqc
 │   ├── multiqc_data
 │   │   ├── fastqc_adapter_content_plot.txt
@@ -759,14 +993,11 @@ The complete directory structure was:
 │   ├── Sample_C_R2_fastqc.html
 │   ├── Sample_C_R2_fastqc.zip
 │   ├── Sample_D_R1_fastqc.html
-│   ├── Sample_D_R1_fastqc.zip
-│   ├── Sample_D_R2_fastqc.html
 │   └── Sample_D_R2_fastqc.zip
 ├── 02_fastp
 │   ├── fastqc_trimmed
-│   │   ├── multiqc_data
+│   │   ├── posttrim_multiqc_data
 │   │   │   ├── fastqc_adapter_content_plot.txt
-│   │   │   ├── fastqc_overrepresented_sequences_plot.txt
 │   │   │   ├── fastqc_per_base_n_content_plot.txt
 │   │   │   ├── fastqc_per_base_sequence_quality_plot.txt
 │   │   │   ├── fastqc_per_sequence_gc_content_plot_Counts.txt
@@ -776,7 +1007,6 @@ The complete directory structure was:
 │   │   │   ├── fastqc_sequence_duplication_levels_plot.txt
 │   │   │   ├── fastqc_sequence_length_distribution_plot.txt
 │   │   │   ├── fastqc-status-check-heatmap.txt
-│   │   │   ├── fastqc_top_overrepresented_sequences_table.txt
 │   │   │   ├── llms-full.txt
 │   │   │   ├── multiqc_citations.txt
 │   │   │   ├── multiqc_data.json
@@ -786,30 +1016,7 @@ The complete directory structure was:
 │   │   │   ├── multiqc.parquet
 │   │   │   ├── multiqc_software_versions.txt
 │   │   │   └── multiqc_sources.txt
-│   │   ├── multiqc_data_1
-│   │   │   ├── fastqc_adapter_content_plot.txt
-│   │   │   ├── fastqc_overrepresented_sequences_plot.txt
-│   │   │   ├── fastqc_per_base_n_content_plot.txt
-│   │   │   ├── fastqc_per_base_sequence_quality_plot.txt
-│   │   │   ├── fastqc_per_sequence_gc_content_plot_Counts.txt
-│   │   │   ├── fastqc_per_sequence_gc_content_plot_Percentages.txt
-│   │   │   ├── fastqc_per_sequence_quality_scores_plot.txt
-│   │   │   ├── fastqc_sequence_counts_plot.txt
-│   │   │   ├── fastqc_sequence_duplication_levels_plot.txt
-│   │   │   ├── fastqc_sequence_length_distribution_plot.txt
-│   │   │   ├── fastqc-status-check-heatmap.txt
-│   │   │   ├── fastqc_top_overrepresented_sequences_table.txt
-│   │   │   ├── llms-full.txt
-│   │   │   ├── multiqc_citations.txt
-│   │   │   ├── multiqc_data.json
-│   │   │   ├── multiqc_fastqc.txt
-│   │   │   ├── multiqc_general_stats.txt
-│   │   │   ├── multiqc.log
-│   │   │   ├── multiqc.parquet
-│   │   │   ├── multiqc_software_versions.txt
-│   │   │   └── multiqc_sources.txt
-│   │   ├── multiqc_report_1.html
-│   │   ├── multiqc_report.html
+│   │   ├── posttrim_multiqc.html
 │   │   ├── Sample_A_R1.trimmed_fastqc.html
 │   │   ├── Sample_A_R1.trimmed_fastqc.zip
 │   │   ├── Sample_A_R2.trimmed_fastqc.html
@@ -843,35 +1050,47 @@ The complete directory structure was:
 │   ├── Sample_D_R1.trimmed.fastq.gz
 │   └── Sample_D_R2.trimmed.fastq.gz
 ├── 03_alignment
-│   ├── multiqc_data
+│   ├── alignment_multiqc_data
 │   │   ├── llms-full.txt
 │   │   ├── multiqc_citations.txt
 │   │   ├── multiqc_data.json
 │   │   ├── multiqc_general_stats.txt
 │   │   ├── multiqc.log
 │   │   ├── multiqc.parquet
+│   │   ├── multiqc_samtools_coverage.txt
 │   │   ├── multiqc_samtools_flagstat.txt
 │   │   ├── multiqc_samtools_stats.txt
 │   │   ├── multiqc_software_versions.txt
 │   │   ├── multiqc_sources.txt
 │   │   ├── samtools_alignment_plot.txt
+│   │   ├── samtools-coverage_Bases.txt
+│   │   ├── samtools-coverage_BQ.txt
+│   │   ├── samtools-coverage_Coverage.txt
+│   │   ├── samtools-coverage_Mean_depth.txt
+│   │   ├── samtools-coverage_MQ.txt
+│   │   ├── samtools-coverage_Reads.txt
+│   │   ├── samtools-coverage-table.txt
 │   │   ├── samtools-flagstat-pct-table.txt
 │   │   ├── samtools-flagstat-table.txt
 │   │   ├── samtools_insert_size.txt
 │   │   └── samtools-stats-dp.txt
-│   ├── multiqc_report.html
+│   ├── alignment_multiqc.html
+│   ├── Sample_A.coverage.txt
 │   ├── Sample_A.flagstat.txt
 │   ├── Sample_A.sorted.bam
 │   ├── Sample_A.sorted.bam.bai
 │   ├── Sample_A.stats.txt
+│   ├── Sample_B.coverage.txt
 │   ├── Sample_B.flagstat.txt
 │   ├── Sample_B.sorted.bam
 │   ├── Sample_B.sorted.bam.bai
 │   ├── Sample_B.stats.txt
+│   ├── Sample_C.coverage.txt
 │   ├── Sample_C.flagstat.txt
 │   ├── Sample_C.sorted.bam
 │   ├── Sample_C.sorted.bam.bai
 │   ├── Sample_C.stats.txt
+│   ├── Sample_D.coverage.txt
 │   ├── Sample_D.flagstat.txt
 │   ├── Sample_D.sorted.bam
 │   ├── Sample_D.sorted.bam.bai
@@ -926,59 +1145,100 @@ The complete directory structure was:
     ├── Sample_D_strict_genotype_confusion.tsv
     └── summary_all_runs.tsv
 
-10 directories, 192 files
+9 directories, 180 files
 ```
 
 ### Results
 
-| Sample | Filter | TP | FP | FN | Precision | Recall | F1 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| A | raw | 4875 | 0 | 125 | 1.0000 | 0.9750 | 0.9873 |
-| A | gentle | 4864 | 0 | 136 | 1.0000 | 0.9728 | 0.9862 |
-| A | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
-| B | raw | 4420 | 23 | 580 | 0.9948 | 0.8840 | 0.9361 |
-| B | gentle | 4417 | 0 | 583 | 1.0000 | 0.8834 | 0.9381 |
-| B | strict | 4346 | 0 | 654 | 1.0000 | 0.8692 | 0.9300 |
-| C | raw | 4871 | 2 | 129 | 0.9996 | 0.9742 | 0.9867 |
-| C | gentle | 4865 | 0 | 135 | 1.0000 | 0.9730 | 0.9863 |
-| C | strict | 4772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
-| D | raw | 4858 | 15 | 142 | 0.9969 | 0.9716 | 0.9841 |
-| D | gentle | 4850 | 1 | 150 | 0.9998 | 0.9700 | 0.9847 |
-| D | strict | 4760 | 0 | 240 | 1.0000 | 0.9520 | 0.9754 |
+| **Sample** | **Filter** | **TP** | **FP** | **FN** | **Precision** | **Recall** | **F1** |
+| ---------- | ---------- | -----: | -----: | -----: | ------------: | ---------: | -----: |
+| A | raw | 4,875 | 0 | 125 | 1.0000 | 0.9750 | 0.9873 |
+| A | gentle | 4,864 | 0 | 136 | 1.0000 | 0.9728 | 0.9862 |
+| A | strict | 4,772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
+| B | raw | 4,422 | 23 | 578 | 0.9948 | 0.8844 | 0.9364 |
+| B | gentle | 4,419 | 0 | 581 | 1.0000 | 0.8838 | 0.9383 |
+| B | strict | 4,347 | 0 | 653 | 1.0000 | 0.8694 | 0.9301 |
+| C | raw | 4,871 | 2 | 129 | 0.9996 | 0.9742 | 0.9867 |
+| C | gentle | 4,865 | 0 | 135 | 1.0000 | 0.9730 | 0.9863 |
+| C | strict | 4,772 | 0 | 228 | 1.0000 | 0.9544 | 0.9767 |
+| D | raw | 4,859 | 15 | 141 | 0.9969 | 0.9718 | 0.9842 |
+| D | gentle | 4,851 | 1 | 149 | 0.9998 | 0.9702 | 0.9848 |
+| D | strict | 4,761 | 0 | 239 | 1.0000 | 0.9522 | 0.9755 |
 
-The truth-set evaluation showed that the samples responded differently to filtering because their original sequencing problems were different.
+Sample A already performed very well in the raw call set. It had no false positives and 125 false negatives. Since precision was already 1.0, filtering mainly increased the number of missed SNPs.
 
-Sample A already had perfect precision in the raw calls, with zero false positives. Filtering therefore provided little benefit for Sample A and mainly increased false negatives, from 125 in the raw calls to 136 after gentle filtering and 228 after stringent filtering. Its F1 score consequently decreased from 0.9873 to 0.9767 with the strict filter.
+Sample B performed the worst overall. The raw calls had 23 false positives and 578 false negatives. Gentle filtering removed all 23 false positives while increasing the false-negative count only slightly to 581. The F1 score increased from 0.9364 to 0.9383. Under the stringent filter, recall dropped further and the number of false negatives increased to 653.
 
-Sample B had the poorest recall because of its low sequencing depth. In the raw call set, Sample B had 23 false positives and 580 false negatives, with a recall of only 0.8840. Gentle filtering removed all 23 false positives while increasing false negatives by only three, from 580 to 583. Its F1 score therefore improved slightly from 0.9361 to 0.9381. In contrast, stringent filtering increased the number of false negatives to 654 and reduced recall to 0.8692, showing that aggressive filtering was harmful for this low-coverage sample.
+Sample C performed similarly to Sample A. The raw calls had only two false positives and 129 false negatives. Gentle filtering removed both false positives while increasing the false-negative count to 135. The stringent filter increased the number of false negatives to 228.
 
-Sample C performed almost as well as the problem-free Sample A. It had only two false positives and 129 false negatives in the raw calls. Gentle filtering removed both false positives while increasing false negatives only slightly to 135. This indicates that the adapter/poly-G contamination was largely mitigated by trimming and did not cause a major loss of SNP-calling accuracy.
+Sample D had 15 false positives and 141 false negatives in the raw calls. Gentle filtering reduced the false positives to one, while the number of false negatives increased to 149. Its F1 score increased slightly from 0.9842 to 0.9848. The stringent filter removed all false positives but increased the false-negative count to 239.
 
-Sample D had high coverage but poor read quality. Its raw call set contained 15 false positives, compared with zero in Sample A and only two in Sample C. Gentle filtering reduced these false positives from 15 to one while increasing false negatives only from 142 to 150. Its F1 score therefore improved slightly from 0.9841 to 0.9847. This pattern is consistent with weak or unreliable sequence evidence contributing to some false-positive calls. However, stringent filtering increased Sample D's false negatives to 240 and reduced the F1 score to 0.9754.
+Overall, the gentle filter gave the best balance for Samples B and D because it removed most or all false positives without a large loss in recall. The stringent filter gave perfect precision for every sample, but it also removed more true SNPs.
 
-Overall, the gentle filter gave the best balance between removing false positives and retaining true variants. The stringent filter achieved perfect precision for all samples, but it did so at the cost of substantially lower recall and many additional false negatives.
+### Heterozygous and homozygous-alt recall
+
+| **Sample** | **Filter** | **Recall (het)** | **Recall (hom-alt)** |
+| ---------- | ---------- | ---------------: | -------------------: |
+| A | raw | 0.9739 | 0.9765 |
+| A | gentle | 0.9712 | 0.9751 |
+| A | strict | 0.9516 | 0.9585 |
+| B | raw | 0.8375 | 0.9521 |
+| B | gentle | 0.8365 | 0.9521 |
+| B | strict | 0.8216 | 0.9384 |
+| C | raw | 0.9729 | 0.9761 |
+| C | gentle | 0.9716 | 0.9751 |
+| C | strict | 0.9516 | 0.9585 |
+| D | raw | 0.9695 | 0.9751 |
+| D | gentle | 0.9672 | 0.9746 |
+| D | strict | 0.9479 | 0.9585 |
+
+The clearest difference between heterozygous and homozygous-alt recall was in Sample B. Its raw heterozygous recall was 0.8375 compared with 0.9521 for homozygous-alt SNPs. Sample B had only about 4× mean depth, so there were fewer reads available to represent both alleles at heterozygous positions. This made heterozygous SNPs more likely to be missed or incorrectly genotyped.
+
+The higher-depth samples showed much smaller differences between heterozygous and homozygous-alt recall.
+
+### Genotyping results
+
+Sample B also had the largest number of genotype errors. In the raw call set, it had 373 reference-dropout events and 480 allele-dropout events.
+
+This fits with its low sequencing depth. At low depth, a heterozygous site can easily be represented mainly by one allele, which makes both variant detection and correct genotype assignment more difficult.
+
+The other three samples had much higher genotype concordance and far fewer dropout events.
+
+The truth-set evaluation showed that increasing filter stringency was not automatically better. More stringent filtering reduced false positives, but it also removed real SNPs and lowered recall. For this dataset, the gentle filter gave a better balance for the samples that contained false-positive calls.
 
 ## Assignment Analysis - Questions
 
 ### How did samples differ from each other in read count versus in read quality? Why does each matter for SNP calling?
 
-The four samples differed in both read quantity and read quality, and these differences affected SNP calling in different ways. Samples A, C, and D each started with 1,609,300 total reads across R1 and R2, corresponding to 804,650 read pairs, while Sample B had only 321,860 total reads, corresponding to 160,930 read pairs. Sample B therefore had approximately one-fifth as much sequencing data as Samples A, C, and D. This was reflected after alignment: Sample A had approximately 20.00× mean depth, Sample C had 16.46×, Sample D had 19.13×, but Sample B had only 4.00× mean depth. Sample B's main problem was therefore low sequencing coverage rather than poor alignment, because 100% of its reads mapped and were properly paired. In contrast, Sample D had a normal read count and approximately 19× mean depth but showed poor read quality during FastQC. Sample C had adapter/poly-G contamination, and trimming shortened its reads before alignment. Sample A had both high read quantity and no major QC problem and therefore served as the problem-free sample. 
+The samples differed in different ways, which made it useful to separate read quantity from read quality. Samples A, C, and D each started with 1,609,300 total reads across R1 and R2, while Sample B had only 321,860 total reads. This gave Sample B much lower sequencing depth after alignment, about 4× compared with 20.00× for Sample A, 16.44× for Sample C, and 19.13× for Sample D.
 
-Read count and read quality matter for SNP calling for different reasons. Low read count reduces depth, meaning fewer independent observations are available at each genomic position. This is especially important for heterozygous SNPs because, at low depth, one allele may not be sampled at all. Sample B illustrates this clearly: its raw recall was only 0.8840, much lower than the approximately 0.97 recall of Samples A, C, and D, and many of its missed variants were consistent with insufficient allele sampling. Poor read quality creates a different problem because individual nucleotide observations become less reliable. A read may still align correctly while containing an incorrect base that can resemble an alternate allele. Sample D is consistent with this pattern: despite high mapping and coverage, it had 15 false positives in the raw call set. Therefore, high read quantity cannot compensate for unreliable base calls, while high-quality reads are also limited if there are too few of them to adequately sample both alleles. 
+Sample B therefore had mainly a coverage problem. Its reads mapped well, but there were not enough of them to provide strong evidence at every SNP position. This was especially important for heterozygous sites, where both alleles need to be sampled. In the raw calls, Sample B had a heterozygous recall of only 0.8375, compared with a homozygous-alt recall of 0.9521.
+
+Sample C had a different problem. It started with a normal number of reads but contained substantial adapter contamination. After proper paired-end adapter trimming, its read count decreased to 1,577,258 and its mean read length dropped to about 125.9 bp. Its aligned depth was therefore lower than Sample A at 16.44×. Even with that loss of sequence, its final SNP-calling performance remained close to Sample A.
+
+Sample D also started with a normal number of reads and had about 19.13× aligned depth, but FastQC showed poor base quality. This is different from low coverage because the reads were present and mapped successfully, but some of the individual nucleotide calls were less reliable. Sample D had 15 false positives in the raw calls even though its mapping percentage and depth were high.
+
+So read count and read quality affect SNP calling in different ways. Low read count mainly reduces coverage and makes it easier to miss variants, especially heterozygous ones. Poor read quality can introduce unreliable base observations even when coverage is high. A sample therefore needs both enough reads and reliable base calls for confident SNP detection and genotyping.
 
 ### What are the relative merits and drawbacks of filtering? Interpret the above chart in terms of the original quality issues, and how those yielded different outcomes. When is filtering a good idea vs when is it a bad idea? Think specifically about false positives vs false negatives.
 
-Filtering improved the reliability of some SNP calls by removing variants with weak evidence, but it also showed the tradeoff between precision and recall. The raw VCF contained 4,920 SNPs, the gentle filter retained 4,869 SNPs, and the stringent filter retained 4,774 SNPs. The gentle filter excluded sites with `QUAL < 20` or `INFO/DP < 5`, while the stringent filter excluded sites with `QUAL < 30`, `INFO/DP < 10`, or `INFO/MQ < 40`. In general, filtering was effective at reducing false positives. Sample B went from 23 false positives in the raw calls to zero after gentle filtering. Sample C went from two false positives to zero, and Sample D went from 15 false positives to only one. This shows that moderate filtering can remove many weak or unreliable calls. 
+Filtering helped remove weak SNP calls, but the results also showed that stronger filtering is not automatically better.
 
-The drawback is that filtering can also remove true variants and therefore increase false negatives. This was most obvious with the stringent filter. In Sample A, false negatives increased from 125 in the raw data to 136 after gentle filtering and then to 228 after stringent filtering. Sample C increased from 129 to 135 and then to 228, while Sample D increased from 142 to 150 and then to 240. Sample B already had many false negatives because of its low coverage, and stringent filtering increased them further from 580 in the raw calls to 654. Although the stringent filter gave a precision of 1.0000 for all samples, it reduced recall substantially because many real variants were removed. 
+For Sample A, the raw call set already had zero false positives and 125 false negatives. Gentle filtering increased the false negatives to 136, and stringent filtering increased them to 228. Since precision was already 1.0000 before filtering, Sample A gained very little from additional filtering.
 
-The original sequencing problems help explain why the samples responded differently. Sample B's main limitation was low coverage, so aggressive filtering was especially harmful because many true variants already had limited read support. Gentle filtering was useful for Sample B because it removed all 23 false positives while increasing false negatives by only three, and its F1 score improved slightly from 0.9361 to 0.9381. Stringent filtering, however, reduced its recall from 0.8840 to 0.8692 and lowered the F1 score to 0.9300. Sample D had high coverage but poor sequence quality, and gentle filtering was particularly effective at removing false-positive calls that were consistent with weak or unreliable evidence. Its false positives decreased from 15 to one, while false negatives increased only from 142 to 150, causing the F1 score to improve slightly from 0.9841 to 0.9847. Overall, filtering is beneficial when the thresholds remove substantially more erroneous calls than true variants. It becomes harmful when the criteria are too aggressive relative to the quality and coverage of the dataset, because true variants are then lost faster than false positives are removed. In this dataset, the gentle filter generally gave the best compromise between precision and recall. 
+Sample B showed a different pattern because of its low coverage. The raw calls contained 23 false positives and 578 false negatives. Gentle filtering removed all 23 false positives while increasing the false negatives only slightly to 581. Its F1 score improved from 0.9364 to 0.9383. The stringent filter was less useful because it increased the false-negative count to 653 and reduced recall to 0.8694. Since Sample B already had limited read support, aggressive filtering removed additional true variants.
+
+Sample C had only two false positives in the raw calls. Gentle filtering removed both of them and increased false negatives from 129 to 135. The stringent filter increased false negatives much more, to 228. This suggests that the adapter problem was handled reasonably well during preprocessing and that aggressive filtering was not necessary.
+
+Sample D benefited somewhat from gentle filtering. Its raw call set contained 15 false positives and 141 false negatives. Gentle filtering reduced the false positives to one while increasing the false negatives to 149, and its F1 score increased slightly from 0.9842 to 0.9848. This makes sense for a sample with poor base quality, because some weak false-positive calls could be removed by moderate quality thresholds. The stringent filter removed the remaining false positive but increased false negatives to 239.
+
+Overall, filtering is useful when it removes many false positives without losing many true variants. It becomes harmful when the thresholds are too strict and true variants are removed faster than false positives are eliminated. In this dataset, the gentle filter gave the best balance for Samples B and D, while the stringent filter improved precision at the cost of noticeably lower recall.
 
 ---
 
 ### Investigation of Two False Positives and Two False Negatives
 
-I examined two false-positive and two false-negative calls using JBrowse2. I viewed the aligned BAM files together with the raw VCF so that I could compare the genotype calls with the underlying read evidence.
+I examined two false-positive and two false-negative calls using JBrowse2. I viewed the aligned BAM files together with the raw VCF so that I could compare the genotype calls with the actual read evidence.
 
 #### False Positive 1 — Sample B
 
