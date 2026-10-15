@@ -1,6 +1,6 @@
 # EPP622 Test 2 — SNP Calling Lab Notebook
 
-Your Name: Mai Abdelmotaleb
+Name: Mai Abdelmotaleb
 
 Server: UTK ISAAC cluster
 
