@@ -120,7 +120,7 @@ Sample D showed poor per-base sequence quality in both R1 and R2. Its read count
 
 ## Step 2: Read Trimming and Filtering (fastp)
 
-The raw QC results showed that Sample C had adapter/poly-G contamination. I used fastp to trim the paired-end reads. Because poly-G trimming was needed for these simulated reads, I used `-g` to force poly-G trimming. I also used `--detect_adapter_for_pe` so that fastp would detect adapter sequences using information from the paired-end reads.
+The raw QC results showed that Sample C had adapter/poly-G contamination. I used fastp to trim the paired-end reads. Because poly-G trimming was needed for these simulated reads, I used `-g` to force poly-G trimming. After adding --detect_adapter_for_pe, I re-ran the trimming, alignment, variant calling, filtering, and truth-set evaluation steps so that all downstream results were based on the corrected trimmed reads.
 
 ### Commands
 
@@ -1089,13 +1089,19 @@ I examined two false-positive and two false-negative calls using JBrowse2. I vie
 **Alternate allele:** T  
 **Called genotype:** `0/1`  
 **QUAL:** 4.15  
-**Sample-specific depth:** 1
+**Site-level depth:** 65  
+**Sample-specific depth:** 1  
+**Mapping quality:** 60
 
 <img width="959" height="560" alt="FP1" src="https://github.com/user-attachments/assets/45f6cb52-da14-4592-bd4d-53384b51e73d" />
 
 **Figure caption:** JBrowse2 view of the false-positive A→T SNP in Sample B at `NC_001136.10:1,072,495`. Only one read covers the position in Sample B, and that single read supports the alternate T allele.
 
-This false positive was caused by extremely weak sample-specific evidence. JBrowse2 showed that Sample B had only one read at this position, with zero reads supporting the reference A allele and one read supporting the alternate T allele. Although the site had high total depth across the joint call, Sample B's individual `FORMAT/DP` was only one. The variant also had a very low QUAL score of approximately 4.15. Therefore, the heterozygous call for Sample B was effectively based on a single alternate observation, which is not enough evidence to confidently distinguish a true SNP from a sequencing error. The gentle filter removed this site because its QUAL value was below 20. This example also demonstrates the difference between site-level `INFO/DP` and sample-level `FORMAT/DP`: the genomic site had many reads overall, but Sample B's genotype was supported by only one usable read. 
+This false positive was caused by extremely weak sample-specific evidence. The site had good overall depth across the joint call (`INFO/DP = 65`), but Sample B had only one read contributing to its genotype (`FORMAT/DP = 1`). That single read supported the alternate T allele, so bcftools produced a heterozygous call.
+
+The QUAL value was only 4.15, indicating very weak confidence in the variant. The gentle filter removed this site because `QUAL < 20`.
+
+This example shows why site-level depth and sample-specific depth need to be interpreted separately. The site looked well covered overall, but the Sample B genotype was effectively based on one alternate read.
 
 
 #### False Positive 2 — Sample D
@@ -1107,19 +1113,21 @@ This false positive was caused by extremely weak sample-specific evidence. JBrow
 **Alternate allele:** T  
 **Called genotype:** `1/1`  
 **QUAL:** 3.86  
-**VCF site depth:** 1  
+**Site-level depth:** 1  
+**Sample-specific depth:** 1  
 **Mapping quality:** 27
+
 
 <img width="959" height="557" alt="FP2" src="https://github.com/user-attachments/assets/17b50d19-bfaf-45ea-ae26-365b01737678" />
 
 
 **Figure caption:** JBrowse2 view of the false-positive C→T SNP in Sample D at `NC_001136.10:13,644`. Several reads overlap the region, but most have very low mapping quality.
 
-This site initially looked confusing because JBrowse2 showed many reads overlapping the position, while the raw VCF reported only `DP=1`. I checked the BAM directly with `samtools depth` and found 16 aligned reads at the position. However, when I required the same minimum mapping quality used during variant calling (`MAPQ >= 5`), only one alignment remained.
+This site initially appeared to have much more coverage in JBrowse2 than the VCF reported. Direct inspection of the BAM showed 16 reads overlapping the position, but only one read had mapping quality at or above the `-q 5` threshold used in `bcftools mpileup`.
 
-This explains why the VCF contained only one usable read at the site. My `bcftools mpileup` command used `-q 5`, so reads with mapping quality below 5 were excluded before variant calling. The one remaining read supported the alternate T allele, and bcftools called Sample D `1/1`, but the site had a very low QUAL value of 3.86.
+That explains why the raw VCF reported `DP = 1`. The one retained read supported the alternate T allele, and Sample D was called `1/1`, but the site had a very low QUAL value of 3.86.
 
-The main problem at this site was therefore poor mapping confidence rather than simply low sequencing depth. There were many alignments in the BAM, but almost all of them were too ambiguously mapped to contribute to the variant call. This also explains why the gentle filter removed the SNP: its QUAL value was below 20.
+The main problem at this site was therefore poor mapping confidence. Most overlapping reads were present in the BAM but were excluded from variant calling because their mapping quality was too low. The gentle filter removed this site because `QUAL < 20`.
 
 #### False Negative 1 — Sample B
 
@@ -1130,14 +1138,21 @@ The main problem at this site was therefore poor mapping confidence rather than 
 **Alternate allele:** G  
 **Truth genotype:** `0/1`  
 **Called genotype:** `0/0`  
-**Sample-specific depth:** 3
+**QUAL:** 533.991  
+**Site-level depth:** 56  
+**Sample-specific depth:** 3  
+**Sample B allele depth:** 3 reference, 0 alternate  
+**Mapping quality:** 60
 
 <img width="959" height="563" alt="FN1" src="https://github.com/user-attachments/assets/588615cf-b823-48e2-a997-1b0965ceef09" />
 
 **Figure caption:** JBrowse2 view of the false-negative A→G SNP in Sample B at `NC_001133.9:8,027`. Only three reads cover the position in Sample B, and all three support the reference A allele even though the truth genotype is heterozygous A/G.
 
-This false negative is a clear example of allelic dropout caused by low sequencing depth. The truth set indicates that Sample B is heterozygous A/G at this position, but JBrowse2 showed only three reads covering the site and all three supported the reference A allele. No reads supporting the alternate G allele were observed, so bcftools called Sample B homozygous reference (`0/0`). The site itself was strongly supported across the other samples and had a high overall QUAL value, showing that this was not a poor SNP globally. Instead, it was a sample-specific genotyping failure caused by insufficient coverage in Sample B. This is consistent with Sample B's mean depth of only about 4× and its lower overall recall.
+This false negative was caused by low sample-specific coverage. The site itself was strongly supported across the joint call, with a high QUAL value of 533.991, site-level depth of 56, and mapping quality of 60.
 
+However, Sample B had only three reads at the position, and all three supported the reference A allele. No alternate G reads were observed in Sample B, so bcftools called the sample `0/0` even though the truth genotype was `0/1`.
+
+This is a good example of allelic dropout caused by low coverage. Sample B had only about 4× mean depth overall, so heterozygous sites were more likely to be represented by only one allele.
 
 #### False Negative 2 — Sample D, caused by stringent filtering
 
