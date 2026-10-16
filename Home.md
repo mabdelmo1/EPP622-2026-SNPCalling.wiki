@@ -290,7 +290,6 @@ Sample B also changed very little during trimming. All 321,860 reads were retain
 Sample C was affected much more strongly by trimming. fastp detected Illumina TruSeq adapter sequences in both R1 and R2. In total, 620,802 reads had adapter sequence trimmed, and 32,042 reads were removed as adapter dimers. After trimming, Sample C had 1,577,258 reads instead of 1,609,300, and its mean read length decreased from 150 bp to approximately 125.9 bp. Its theoretical coverage also decreased to approximately 16.44×. These results show that Sample C contained substantial adapter contamination and that paired-end adapter detection removed a large amount of non-biological sequence.
 
 Sample D retained essentially all of its sequence, with 1,609,300 reads after trimming and approximately 19.99× theoretical coverage. fastp did not remove reads for low quality, so the poor-quality bases identified during the initial FastQC step were largely still present for alignment. This means trimming did not correct Sample D's main problem, which was low base quality rather than adapter contamination or low read count.
-After adding --detect_adapter_for_pe, I re-ran the trimming, alignment, variant calling, filtering, and truth-set evaluation steps so that all downstream results were based on the corrected trimmed reads.
 
 ## Step 3: Alignment (bwa-mem2 + samtools)
 
@@ -1038,13 +1037,26 @@ The higher-depth samples showed much smaller differences between heterozygous an
 
 ### Genotyping results
 
-Sample B also had the largest number of genotype errors. In the raw call set, it had 373 reference-dropout events and 480 allele-dropout events.
+The evaluator also reported genotype concordance and dropout events for each sample.
 
-This fits with its low sequencing depth. At low depth, a heterozygous site can easily be represented mainly by one allele, which makes both variant detection and correct genotype assignment more difficult.
+| **Sample** | **Filter** | **Genotype concordance** | **Reference dropout** | **Allelic dropout** |
+| ---------- | ---------- | -----------------------: | --------------------: | -------------------: |
+| A | raw | 0.9990 | 5 | 77 |
+| A | gentle | 0.9998 | 1 | 85 |
+| A | strict | 1.0000 | 0 | 143 |
+| B | raw | 0.9156 | 373 | 480 |
+| B | gentle | 0.9158 | 372 | 483 |
+| B | strict | 0.9174 | 359 | 527 |
+| C | raw | 0.9984 | 8 | 80 |
+| C | gentle | 0.9986 | 7 | 84 |
+| C | strict | 0.9998 | 1 | 143 |
+| D | raw | 0.9975 | 12 | 90 |
+| D | gentle | 0.9979 | 10 | 97 |
+| D | strict | 0.9981 | 9 | 154 |
 
-The other three samples had much higher genotype concordance and far fewer dropout events.
+Sample B had much lower genotype concordance than the other samples under all three filtering strategies. It also had far more reference-dropout and allelic-dropout events, which is consistent with its low sequencing depth.
 
-The truth-set evaluation showed that increasing filter stringency was not automatically better. More stringent filtering reduced false positives, but it also removed real SNPs and lowered recall. For this dataset, the gentle filter gave a better balance for the samples that contained false-positive calls.
+The other samples had genotype concordance close to 1.0, but allelic dropout increased under the stringent filter because additional true heterozygous variants were removed. This again shows that stricter filtering can improve precision while reducing the number of true variants retained.
 
 ## Assignment Analysis - Questions
 
