@@ -510,6 +510,8 @@ conda activate snps
 # Confirm that bcftools is available.
 which bcftools
 
+``` ``` ```` 
+
 I created a text file listing the four BAM files that would be used for joint variant calling.
 
 ```bash
